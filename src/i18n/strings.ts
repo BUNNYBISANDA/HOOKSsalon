@@ -85,6 +85,8 @@ const th = {
   priceNote: 'ราคาเป็นบาท (THB)',
   permTitle: 'ดัดผม',
   permNote: 'ราคารวมตัดผมแล้ว',
+  menuMain: 'ตัดผมและบริการ',
+  menuEst: 'บาร์เบอร์ชาย · บางแค',
 
   bookEyebrow: 'จองคิว',
   bookTitle: 'จองเก้าอี้ของคุณ',
@@ -302,6 +304,8 @@ const en: Dict = {
   priceNote: 'Prices in THB',
   permTitle: 'Perm',
   permNote: 'Price includes cut',
+  menuMain: 'Cuts & grooming',
+  menuEst: "Men's barber · Bang Khae",
 
   bookEyebrow: 'Booking',
   bookTitle: 'Book your chair',
