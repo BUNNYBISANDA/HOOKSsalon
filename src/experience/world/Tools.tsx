@@ -4,9 +4,13 @@ import * as THREE from 'three';
 import { TOOL_FOCUS_RADIUS, TOOLS, smoothstep } from '../config/sceneTimeline';
 import type { ToolId } from '../config/sceneTimeline';
 import { progress } from '../progress';
-import { Box, ContactBlob, Cyl } from './parts';
+import type { V3 } from '../config/cameraPath';
+import { Box, ContactBlob, Cyl, Instances } from './parts';
 import { cushion, useKit } from './kit';
 import type { Kit } from './kit';
+
+const CLIPPER_TEETH: [V3, V3, number?][] = Array.from({ length: 13 }, (_, i) => [[-0.024 + i * 0.004, 0.086, 0.008], [0.0024, 0.012, 0.004]]);
+const COMB_TEETH: [V3, V3, number?][] = Array.from({ length: 24 }, (_, i) => [[0.004, -0.094 + i * 0.0082, 0], [0.034, 0.0035, 0.005]]);
 
 /** 0..1: how much this tool is the camera's focal point right now. */
 const focusOf = (at: number) => smoothstep(1 - Math.abs(progress.value - at) / TOOL_FOCUS_RADIUS);
@@ -66,7 +70,7 @@ function Clippers({ at }: { at: number }) {
       <mesh geometry={body} material={kit.mats.blackSatin} position={[0, -0.02, 0]} castShadow />
       <Box size={[0.054, 0.012, 0.04]} mat={kit.mats.chrome} position={[0, 0.045, 0]} />
       <Box size={[0.056, 0.022, 0.012]} mat={kit.mats.brushed} position={[0, 0.07, 0.006]} />
-      {Array.from({ length: 13 }, (_, i) => <Box key={i} size={[0.0024, 0.012, 0.004]} mat={kit.mats.brushed} position={[-0.024 + i * 0.004, 0.086, 0.008]} cast={false} />)}
+      <Instances geometry={kit.geo.box} material={kit.mats.brushed} items={CLIPPER_TEETH} cast={false} />
       <mesh ref={blade} position={[0, 0.074, 0.0145]} material={kit.mats.chrome} scale={[0.05, 0.016, 0.004]} geometry={kit.geo.box} />
       <Box size={[0.012, 0.024, 0.006]} mat={kit.mats.chrome} position={[0, 0.005, 0.021]} />
       <mesh position={[0, -0.07, 0.02]} material={kit.mats.bulb} scale={0.003} geometry={kit.geo.sphere} />
@@ -99,16 +103,17 @@ function Razor({ at }: { at: number }) {
 function Comb({ at }: { at: number }) {
   const kit = useKit();
   const ref = useRef<THREE.Group>(null);
+  const t = useRef(0);
   useFrame((_, dt) => {
     const f = focusOf(at);
-    if (ref.current) ref.current.rotation.y += dt * (0.15 + f * 0.6);
+    t.current += Math.min(dt, 0.1) * (0.4 + f * 0.6);
+    // a slow turn either side of facing the camera, so the teeth always read
+    if (ref.current) ref.current.rotation.y = Math.sin(t.current) * (0.25 + 0.45 * f);
   });
   return (
     <group ref={ref}>
       <Box size={[0.016, 0.2, 0.006]} mat={kit.mats.blackSatin} position={[-0.02, 0, 0]} />
-      {Array.from({ length: 24 }, (_, i) => (
-        <Box key={i} size={[0.034, 0.0035, 0.005]} mat={kit.mats.blackSatin} position={[0.004, -0.094 + i * 0.0082, 0]} cast={i % 3 === 0} />
-      ))}
+      <Instances geometry={kit.geo.box} material={kit.mats.blackSatin} items={COMB_TEETH} />
     </group>
   );
 }

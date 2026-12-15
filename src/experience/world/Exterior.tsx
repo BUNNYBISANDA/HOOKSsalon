@@ -73,15 +73,15 @@ export function Exterior() {
       <Box size={[4.25, 0.05, 0.25]} mat={mats.brushed} position={[1.5, 0.46, 0.05]} />
 
       {/* Hours panel and HOOK lightbox */}
-      <mesh geometry={geo.plane} material={mats.hours} position={[-3.65, 1.4, 0.012]} scale={[1.15, 0.86, 1]} />
+      <mesh geometry={geo.plane} material={mats.hours} position={[-3.65, 1.4, 0.008]} scale={[1.15, 0.86, 1]} />
       <Box size={[0.72, 0.72, 0.14]} mat={mats.blackSatin} position={[-3.65, 2.75, 0.07]} />
-      <mesh geometry={geo.plane} material={mats.lightbox} position={[-3.65, 2.75, 0.142]} scale={[0.68, 0.68, 1]} />
+      <mesh geometry={geo.plane} material={mats.lightbox} position={[-3.65, 2.75, 0.148]} scale={[0.68, 0.68, 1]} />
 
       {/* Canopy with slatted underside; sign on the fascia */}
       <Box size={[10.6, 0.1, 2.35]} mat={mats.charcoal} position={[0, 4.03, 1.12]} />
       <Instances geometry={geo.box} material={mats.blackSatin} items={SLATS} />
       <Box size={[10.6, 0.62, 0.1]} mat={mats.blackMatte} position={[0, 3.72, 2.3]} />
-      <mesh geometry={geo.plane} material={mats.sign} position={[0, 3.72, 2.352]} scale={[10.6, 0.62, 1]} />
+      <mesh geometry={geo.plane} material={mats.sign} position={[0, 3.72, 2.358]} scale={[10.6, 0.62, 1]} />
 
       <BarberPole />
 

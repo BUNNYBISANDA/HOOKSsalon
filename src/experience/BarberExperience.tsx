@@ -7,9 +7,13 @@ import { Wordmark } from '../public/Wordmark';
 import { isPortrait, isSmallDevice } from './capability';
 import { SECTION_PROGRESS, TRACK_VH, clamp01 } from './config/sceneTimeline';
 import { ExperienceOverlay } from './ExperienceOverlay';
-import { jumpTo, progress, publish, setJumpHandler } from './progress';
+import { jumpTo, progress, resetProgress, setJumpHandler, setProgress } from './progress';
 
+const SAVE_KEY = 'hook.xp.progress';
+let restoredThisLoad = false;
 const ExperienceCanvas = lazy(() => import('./world/World'));
+/** Dev-only inspector; the import is dropped from production builds. */
+const DevPanel = import.meta.env.DEV ? lazy(() => import('./DevPanel')) : null;
 
 class GLBoundary extends Component<{ children: ReactNode; onError: () => void }, { failed: boolean }> {
   state = { failed: false };
@@ -41,45 +45,64 @@ export function BarberExperience({ section, onFail }: { section: string | null; 
   const [ready, setReady] = useState(false);
   const [mobile] = useState(() => isSmallDevice() || isPortrait());
 
-  // ScrollController: one rAF loop maps scroll → progress, damped for a little inertia.
+  // Track length follows the viewport shape (portrait phones get a little more scroll per scene).
+  const [portraitTrack, setPortraitTrack] = useState(() => isPortrait());
   useEffect(() => {
-    let raf = 0;
-    let last = performance.now();
-    let first = true;
+    const on = () => setPortraitTrack(isPortrait());
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
+  // the track height changed: recompute progress against the new length
+  useEffect(() => { window.dispatchEvent(new Event('scroll')); }, [portraitTrack]);
+
+  // ScrollController: scroll position → progress. Lenis writes native scroll on its own frame
+  // loop, so listening to `scroll` keeps one authoritative value with no extra smoothing or loop.
+  useEffect(() => {
     let wasActive = true;
-    const loop = (now: number) => {
-      const gap = (now - last) / 1000;
-      const dt = Math.min(0.1, gap);
-      last = now;
-      // after a hidden/throttled tab, snap instead of easing for seconds
-      if (gap > 0.25) first = true;
+    const update = () => {
       const el = track.current;
-      if (el) {
-        const r = el.getBoundingClientRect();
-        const max = r.height - window.innerHeight;
-        progress.raw = clamp01(max > 0 ? -r.top / max : 0);
-        progress.value = first ? progress.raw : progress.value + (progress.raw - progress.value) * (1 - Math.exp(-dt * 9));
-        if (Math.abs(progress.raw - progress.value) < 1e-5) progress.value = progress.raw;
-        first = false;
-        const inView = r.bottom > 0 && r.top < window.innerHeight;
-        progress.inView = inView;
-        if (inView !== wasActive) { wasActive = inView; setActive(inView); }
-        publish();
-      }
-      raf = requestAnimationFrame(loop);
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const max = r.height - window.innerHeight;
+      setProgress(clamp01(max > 0 ? -r.top / max : 0));
+      const inView = r.bottom > 0 && r.top < window.innerHeight;
+      progress.inView = inView;
+      if (inView !== wasActive) { wasActive = inView; setActive(inView); }
     };
-    raf = requestAnimationFrame(loop);
-    setJumpHandler((p) => {
+    resetProgress();
+    update();
+    // Refreshing midway: React commits after the browser's own scroll restoration, so restore
+    // the walkthrough position ourselves (only on an actual reload of this page).
+    const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+    const saved = Number(sessionStorage.getItem(SAVE_KEY));
+    if (!restoredThisLoad && nav?.type === 'reload' && saved > 0.001) requestAnimationFrame(() => jumpTo(saved, true));
+    restoredThisLoad = true; // the navigation type stays 'reload' for the whole document; restore once
+    let saveTimer = 0;
+    const save = () => {
+      if (saveTimer) return;
+      saveTimer = window.setTimeout(() => { saveTimer = 0; try { sessionStorage.setItem(SAVE_KEY, String(progress.value)); } catch { /* ignore */ } }, 400);
+    };
+    window.addEventListener('scroll', save, { passive: true });
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    setJumpHandler((p, instant) => {
       const el = track.current;
       if (!el) return;
       const r = el.getBoundingClientRect();
       const y = window.scrollY + r.top + clamp01(p) * (r.height - window.innerHeight);
       const lenis = getLenis();
       const dist = Math.abs(y - window.scrollY);
-      if (lenis) lenis.scrollTo(y, { duration: Math.min(3.6, 1.2 + dist / 3000) });
+      if (instant) { lenis ? lenis.scrollTo(y, { immediate: true }) : window.scrollTo(0, y); update(); return; }
+      if (lenis) lenis.scrollTo(y, { duration: Math.min(3.2, 1.0 + dist / 3500) });
       else window.scrollTo({ top: y, behavior: 'smooth' });
     });
-    return () => { cancelAnimationFrame(raf); setJumpHandler(null); };
+    return () => {
+      window.removeEventListener('scroll', save);
+      clearTimeout(saveTimer);
+      window.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+      setJumpHandler(null);
+    };
   }, []);
 
   // Nav links (#/services, #/visit) move the camera to their scene.
@@ -93,7 +116,7 @@ export function BarberExperience({ section, onFail }: { section: string | null; 
     <section
       ref={track}
       className="xp"
-      style={{ height: `${mobile ? TRACK_VH.mobile : TRACK_VH.desktop}vh` }}
+      style={{ height: `${portraitTrack ? TRACK_VH.mobile : TRACK_VH.desktop}vh` }}
       aria-label={t('expWorldLabel')}
     >
       <div className="xp-stage">
@@ -110,6 +133,7 @@ export function BarberExperience({ section, onFail }: { section: string | null; 
           <a className="btn btn--inverse xp-book" href="#/book">{t('ctaBookNow')} <IconArrow className="btn__icon" /></a>
         </div>
         <LoadingScreen done={ready} />
+        {DevPanel && <Suspense fallback={null}><DevPanel /></Suspense>}
       </div>
     </section>
   );

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { HERO_CHAIR, ramp } from '../config/sceneTimeline';
+import { rendererState } from '../debug';
 import { progress } from '../progress';
 import { BarberChair } from './BarberChair';
 import { CameraRig } from './CameraRig';
@@ -11,6 +12,7 @@ import { Exterior } from './Exterior';
 import { Interior, STATIONS } from './Interior';
 import { createKit, KitContext } from './kit';
 import { Lighting } from './Lighting';
+import { NoShadows } from './parts';
 import { FeatureMirror, Reception } from './Reception';
 import { Tools } from './Tools';
 import { Workstation } from './Workstation';
@@ -47,10 +49,14 @@ function Performance({ maxDpr, onReady }: { maxDpr: number; onReady: () => void 
 /** Dev-only handle for inspecting the camera from the console. */
 function DevProbe() {
   const camera = useThree((s) => s.camera);
+  const gl = useThree((s) => s.gl);
   useEffect(() => {
     if (!import.meta.env.DEV) return;
-    (window as unknown as Record<string, unknown>).__xp = { camera, progress };
-  }, [camera]);
+    rendererState.info = gl.info;
+    const w = window as unknown as Record<string, unknown>;
+    w.__xp = { ...(w.__xp as object), camera, gl, progress };
+    return () => { rendererState.info = null; };
+  }, [camera, gl]);
   return null;
 }
 
@@ -66,14 +72,16 @@ function World({ mobile, maxDpr, onReady }: { mobile: boolean; maxDpr: number; o
       <Exterior />
       <EntranceDoor />
       <Interior />
-      {STATIONS.map((z, i) => <Workstation key={z} z={z} n={i + 1} />)}
-      <HeroChair />
-      <BarberChair position={[3.3, 0, STATIONS[1]]} rotationY={Math.PI / 2} />
-      <BarberChair position={[3.3, 0, STATIONS[2]]} rotationY={Math.PI / 2 - 0.18} />
-      <BarberChair position={[3.3, 0, STATIONS[3]]} rotationY={Math.PI / 2 + 0.12} />
+      <NoShadows>
+        {STATIONS.map((z, i) => <Workstation key={z} z={z} n={i + 1} />)}
+        <HeroChair />
+        <BarberChair position={[3.3, 0, STATIONS[1]]} rotationY={Math.PI / 2} />
+        <BarberChair position={[3.3, 0, STATIONS[2]]} rotationY={Math.PI / 2 - 0.18} />
+        <BarberChair position={[3.3, 0, STATIONS[3]]} rotationY={Math.PI / 2 + 0.12} />
+        <Reception />
+        <FeatureMirror />
+      </NoShadows>
       <Tools />
-      <Reception />
-      <FeatureMirror />
       <Dust count={mobile ? 120 : 260} />
     </KitContext.Provider>
   );
@@ -83,11 +91,11 @@ export default function ExperienceCanvas({ active, mobile, onReady }: { active: 
   const maxDpr = mobile ? 1.5 : 2;
   return (
     <Canvas
-      shadows="soft"
+      shadows
       dpr={[1, maxDpr]}
       frameloop={active ? 'always' : 'never'}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
-      camera={{ fov: 40, near: 0.03, far: 90, position: [0.6, 1.65, 12.5] }}
+      camera={{ fov: 40, near: 0.05, far: 80, position: [0.9, 1.75, 12.8] }}
       aria-hidden="true"
     >
       <World mobile={mobile} maxDpr={maxDpr} onReady={onReady} />

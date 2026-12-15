@@ -21,7 +21,7 @@ export function Cyl({ r, h, mat, position, rotation, low, cast = true, receive =
 /** Baked-looking soft contact shadow on the floor. */
 export function ContactBlob({ position, size }: { position: V3; size: [number, number] }) {
   const { geo, mats } = useKit();
-  return <mesh geometry={geo.plane} material={mats.shadow} position={[position[0], position[1] + 0.003, position[2]]} rotation={[-Math.PI / 2, 0, 0]} scale={[size[0], size[1], 1]} renderOrder={1} />;
+  return <mesh geometry={geo.plane} material={mats.shadow} position={[position[0], position[1] + 0.002, position[2]]} rotation={[-Math.PI / 2, 0, 0]} scale={[size[0], size[1], 1]} renderOrder={1} />;
 }
 
 /** Instanced copies of one geometry; `items` are [position, scale, rotationY?]. */
@@ -39,4 +39,17 @@ export function Instances({ geometry, material, items, cast = true }: { geometry
     m.computeBoundingSphere();
   }, [items]);
   return <instancedMesh ref={ref} args={[geometry, material, items.length]} castShadow={cast} receiveShadow />;
+}
+
+/**
+ * Children never cast shadows. The only real-time shadow casters are the sun (which can't reach
+ * inside the shop past the roof slab) and the small tool spotlight, so interior furniture in the
+ * shadow passes is pure cost. Applied once after mount; no per-frame work.
+ */
+export function NoShadows({ children }: { children: ReactNode }) {
+  const ref = useRef<THREE.Group>(null);
+  useLayoutEffect(() => {
+    ref.current?.traverse((o) => { o.castShadow = false; });
+  });
+  return <group ref={ref}>{children}</group>;
 }

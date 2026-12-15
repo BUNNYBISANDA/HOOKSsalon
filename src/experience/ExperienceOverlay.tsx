@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { AsciiReveal } from 'ascii-reveal';
 import interiorImg from '../../images/interior.webp';
@@ -11,78 +11,80 @@ import { useConfig, useNow } from '../lib/hooks';
 import { fmtTime } from '../lib/time';
 import { IconArrow, IconPin, IconStar } from '../public/Icons';
 import { Wordmark } from '../public/Wordmark';
-import { OVERLAYS, SCENES, TOOL_FOCUS_RADIUS, TOOLS, fade } from './config/sceneTimeline';
+import { OVERLAYS, SCENES, TOOLS, fade, serviceFade } from './config/sceneTimeline';
 import type { Fade, ToolId } from './config/sceneTimeline';
 import { jumpTo, onProgress } from './progress';
 
 /** Fades an overlay block in and out with scroll progress (no React re-renders). */
-function Scene({ range, className, children, onFrame }: { range: Fade; className: string; children: ReactNode; onFrame?: (el: HTMLElement, f: number, p: number) => void }) {
+function Scene({ range, className, children, onFrame, label }: { range: Fade; className: string; children: ReactNode; onFrame?: (el: HTMLElement, f: number) => void; label?: string }) {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => onProgress((p) => {
-    const el = ref.current;
-    if (!el) return;
-    const f = fade(p, range);
-    el.style.opacity = f.toFixed(3);
-    el.style.visibility = f < 0.01 ? 'hidden' : 'visible';
-    el.style.pointerEvents = f > 0.6 ? 'auto' : 'none';
-    onFrame?.(el, f, p);
-  }), [range, onFrame]);
-  return <div ref={ref} className={`xp-scene ${className}`}>{children}</div>;
+  useEffect(() => {
+    let last = -1;
+    return onProgress((p) => {
+      const el = ref.current;
+      if (!el) return;
+      const f = Math.round(fade(p, range) * 1000) / 1000;
+      if (f === last) return; // nothing to write
+      last = f;
+      el.style.opacity = String(f);
+      el.style.visibility = f < 0.01 ? 'hidden' : 'visible';
+      // only interactive once clearly readable; hidden copies never catch clicks or focus
+      el.style.pointerEvents = f > 0.6 ? 'auto' : 'none';
+      el.inert = f < 0.6;
+      onFrame?.(el, f);
+    });
+  }, [range, onFrame]);
+  return <div ref={ref} className={`xp-scene ${className}`} aria-label={label} role={label ? 'group' : undefined}>{children}</div>;
 }
 
 const TOOL_LABEL: Record<ToolId, StringKey> = { scissors: 'toolScissors', clippers: 'toolClippers', razor: 'toolRazor', comb: 'toolComb' };
 
-function useActiveTool() {
-  const [idx, setIdx] = useState(0);
-  useEffect(() => onProgress((p) => {
-    let best = 0, d = Infinity;
-    TOOLS.forEach((t, i) => { const di = Math.abs(p - t.at); if (di < d) { d = di; best = i; } });
-    setIdx((cur) => (cur === best ? cur : best));
-  }), []);
-  return idx;
-}
-
-function ServicePanel() {
+/** One card per tool; each fades on its own window so two services never overlap. */
+function ServiceCard({ index }: { index: number }) {
   const { t, serviceName, serviceNote } = useLang();
   const cfg = useConfig();
-  const idx = useActiveTool();
-  const tool = TOOLS[idx];
+  const tool = TOOLS[index];
   const s = cfg?.services.find((x) => x.id === tool.serviceId);
   const note = s ? serviceNote(s) : undefined;
-  const focusRef = useRef<HTMLDivElement>(null);
-  useEffect(() => onProgress((p) => {
-    // copy sharpens as its tool comes into focus
-    const f = Math.max(0, 1 - Math.abs(p - tool.at) / (TOOL_FOCUS_RADIUS * 1.4));
-    if (focusRef.current) focusRef.current.style.setProperty('--focus', f.toFixed(3));
-  }), [tool.at]);
+  const range = useMemo(() => serviceFade(tool.at), [tool.at]);
   return (
-    <div className="xp-service" ref={focusRef} key={tool.id} aria-live="polite">
-      <p className="xp-eyebrow">{t('expTools')} · <span className="xp-mono">{String(idx + 1).padStart(2, '0')} / {String(TOOLS.length).padStart(2, '0')}</span></p>
-      <p className="xp-tool">{t(TOOL_LABEL[tool.id])}</p>
-      {s ? (
-        <>
-          <h2 className="xp-service__name">{serviceName(s)}</h2>
-          {note && <p className="xp-service__note">{note}</p>}
-          <dl className="xp-service__meta">
-            <div><dt>฿</dt><dd>{fmtPrice(s.price, s.plus)}</dd></div>
-            <div><dt aria-label="duration">⏱</dt><dd>{t('durationApprox', { n: s.durationMin })}</dd></div>
-          </dl>
-          <div className="xp-actions">
-            <a className="btn btn--inverse btn--shine" href={`#/book?service=${encodeURIComponent(s.id)}`}>
-              {t('expBookService')} <IconArrow className="btn__icon" />
-            </a>
-            <a className="xp-link" href="#/book">{t('expAllServices')}</a>
-          </div>
-        </>
-      ) : (
-        <p className="xp-service__name">…</p>
-      )}
-      <ol className="xp-dots" aria-hidden="true">
-        {TOOLS.map((x, i) => <li key={x.id} className={i === idx ? 'is-on' : ''} />)}
-      </ol>
-    </div>
+    <Scene range={range} className="xp-services" onFrame={lift}>
+      <div className="xp-service">
+        <p className="xp-eyebrow">{t('expTools')} · <span className="xp-mono">{String(index + 1).padStart(2, '0')} / {String(TOOLS.length).padStart(2, '0')}</span></p>
+        <p className="xp-tool">{t(TOOL_LABEL[tool.id])}</p>
+        {s ? (
+          <>
+            <h2 className="xp-service__name">{serviceName(s)}</h2>
+            {note && <p className="xp-service__note">{note}</p>}
+            <dl className="xp-service__meta">
+              <div><dt>฿</dt><dd>{fmtPrice(s.price, s.plus)}</dd></div>
+              <div><dt aria-label="duration">⏱</dt><dd>{t('durationApprox', { n: s.durationMin })}</dd></div>
+            </dl>
+            <div className="xp-actions">
+              <a className="btn btn--inverse btn--shine" href={`#/book?service=${encodeURIComponent(s.id)}`}>
+                {t('expBookService')} <IconArrow className="btn__icon" />
+              </a>
+              <a className="xp-link" href="#/book">{t('expAllServices')}</a>
+            </div>
+          </>
+        ) : (
+          <p className="xp-service__name">…</p>
+        )}
+        <ol className="xp-dots" aria-hidden="true">
+          {TOOLS.map((x, i) => <li key={x.id} className={i === index ? 'is-on' : ''} />)}
+        </ol>
+      </div>
+    </Scene>
   );
 }
+
+const intro = (el: HTMLElement, f: number) => {
+  // the headline drifts forward and dissolves into the street as the camera moves in
+  el.style.transform = `translate3d(0, ${(-(1 - f) * 40).toFixed(1)}px, 0) scale(${(1 + (1 - f) * 0.18).toFixed(3)})`;
+  el.style.filter = f < 0.999 ? `blur(${((1 - f) * 8).toFixed(1)}px)` : '';
+};
+const mirrorIn = (el: HTMLElement, f: number) => { el.style.transform = `scale(${(0.96 + 0.04 * f).toFixed(3)})`; };
+const lift = (el: HTMLElement, f: number) => { el.style.transform = `translate3d(0, ${((1 - f) * 22).toFixed(1)}px, 0)`; };
 
 /** Thin progress rail with scene markers; markers fly the camera to their scene. */
 function Rail() {
@@ -119,12 +121,6 @@ export function ExperienceOverlay() {
     ? t('openNow', { time: fmtTime(SHOP.closeMin) })
     : now.minutes < SHOP.openMin ? t('closedToday', { time: fmtTime(SHOP.openMin) }) : t('closedTomorrow', { time: fmtTime(SHOP.openMin) });
 
-  const intro = (el: HTMLElement, f: number) => {
-    // the headline drifts forward and dissolves into the street as the camera moves in
-    el.style.transform = `translate3d(0, ${(-(1 - f) * 40).toFixed(1)}px, 0) scale(${(1 + (1 - f) * 0.18).toFixed(3)})`;
-    el.style.filter = f < 0.999 ? `blur(${((1 - f) * 8).toFixed(1)}px)` : '';
-  };
-  const lift = (el: HTMLElement, f: number) => { el.style.transform = `translate3d(0, ${((1 - f) * 28).toFixed(1)}px, 0)`; };
 
   return (
     <div className="xp-overlay">
@@ -139,7 +135,7 @@ export function ExperienceOverlay() {
           </ul>
         </AsciiReveal>
       </Scene>
-      <Scene range={[-1, -1, 0.02, 0.06]} className="xp-hint">
+      <Scene range={OVERLAYS.hint} className="xp-hint">
         <span>{t('expScroll')}</span>
         <span className="xp-hint__line" aria-hidden="true" />
       </Scene>
@@ -151,12 +147,10 @@ export function ExperienceOverlay() {
       </Scene>
 
       {/* 04 — services */}
-      <Scene range={OVERLAYS.services} className="xp-services">
-        <ServicePanel />
-      </Scene>
+      {TOOLS.map((tool, i) => <ServiceCard key={tool.id} index={i} />)}
 
       {/* 05 — the mirror frames the About content */}
-      <Scene range={OVERLAYS.mirror} className="xp-mirror" onFrame={(el, f) => { el.style.transform = `scale(${(0.96 + 0.04 * f).toFixed(3)})`; }}>
+      <Scene range={OVERLAYS.mirror} className="xp-mirror" onFrame={mirrorIn}>
         <div className="xp-mirror__frame">
           <div className="xp-mirror__copy">
             <p className="xp-eyebrow">{t('aboutEyebrow')}</p>

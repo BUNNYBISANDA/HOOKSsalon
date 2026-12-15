@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { progress } from '../progress';
 
 /** Slow-drifting dust motes catching the interior light: subtle life in the air. */
 export function Dust({ count = 260 }: { count?: number }) {
@@ -21,6 +22,7 @@ export function Dust({ count = 260 }: { count?: number }) {
   }, [count]);
   useEffect(() => () => { geo.dispose(); mat.dispose(); }, [geo, mat]);
   useFrame((state) => {
+    if (!progress.inView || progress.value < 0.18) return; // only drifts once you're inside
     const t = state.clock.elapsedTime * 0.12;
     const a = geo.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < count; i++) {

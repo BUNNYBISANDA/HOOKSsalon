@@ -618,7 +618,7 @@ html[lang='th'] .xp-mirror__title { line-height: 1.3; letter-spacing: 0; }
 .xp-mirror__photos img { width: 100%; height: 100%; max-height: 52vh; object-fit: cover; filter: grayscale(.25) contrast(1.05); }
 
 /* 07 final */
-.xp-final { left: max(20px, calc((100% - 1180px) / 2)); bottom: clamp(88px, 12vh, 130px); width: min(640px, 100% - 40px); padding: 28px; background: rgba(10,10,10,.6); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,.12); }
+.xp-final { left: max(20px, calc((100% - 1180px) / 2)); bottom: clamp(88px, 12vh, 130px); width: min(600px, 100% - 40px); padding: 24px 26px; background: rgba(10,10,10,.46); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,.12); }
 .xp-final__title { margin-top: 8px; font-size: clamp(2rem, 5vw, 3.4rem); font-weight: 900; letter-spacing: -.03em; line-height: 1; }
 .xp-final__grid { margin: 20px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 14px 24px; }
 .xp-final__grid dt { font-size: .68rem; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: rgba(255,255,255,.55); }
@@ -658,7 +658,7 @@ html[lang='th'] .xp-mirror__title { line-height: 1.3; letter-spacing: 0; }
   .xp-intro { bottom: 96px; }
   .xp-hint { display: none; }
   .xp-seat, .xp-reception { top: auto; bottom: 108px; margin-top: 0; }
-  .xp-intro { right: 20px; }
+  .xp-intro { right: 20px; bottom: calc(76px + env(safe-area-inset-bottom)); }
   .xp-intro__inner { padding: 16px 16px 14px; background: rgba(236,236,234,.78); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
   .xp-intro .wordmark--xl .wordmark__main { font-size: clamp(3rem, 16vw, 4.2rem); }
   .xp-services { top: auto; bottom: 78px; transform: none; }
@@ -673,5 +673,62 @@ html[lang='th'] .xp-mirror__title { line-height: 1.3; letter-spacing: 0; }
   .xp-final { bottom: 86px; padding: 20px; }
   .xp-final__grid { grid-template-columns: 1fr; gap: 10px; }
   .xp-rail { display: none; }
+  .xp-persist { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
   .xp-skip { padding: 10px 12px; font-size: .62rem; }
+}
+
+/* dev-only walkthrough inspector */
+.xp-dev { position: absolute; left: 12px; top: 120px; z-index: 6; width: 360px; padding: 12px 14px; background: rgba(0,0,0,.82); color: #e6e6e6; font: 11px/1.5 ui-monospace, Menlo, Consolas, monospace; pointer-events: auto; border: 1px solid #444; }
+.xp-dev dl { display: grid; grid-template-columns: 62px 1fr; gap: 2px 8px; margin: 8px 0; }
+.xp-dev dt { color: #8a8a8a; }
+.xp-dev dd { margin: 0; }
+.xp-dev form { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.xp-dev input:not([type]) { width: 80px; background: #111; color: #fff; border: 1px solid #555; padding: 2px 4px; }
+.xp-dev button { background: #222; color: #fff; border: 1px solid #555; padding: 2px 6px; font: inherit; }
+.xp-dev__dim { color: #777; }
+
+/* Short screens (e.g. 375x667, 320x568): compact intro so the shopfront stays visible above it */
+@media (max-width: 760px) and (max-height: 760px) {
+  .xp-intro .wordmark--xl .wordmark__main { font-size: clamp(2.6rem, 12vw, 3.4rem); }
+  .xp-intro__tag { font-size: 1rem; margin-top: 10px; }
+  .xp-facts { margin-top: 8px; font-size: .8rem; }
+  .xp-facts li + li { display: none; }
+  .xp-intro__inner { padding: 12px 14px 10px; }
+  .xp-display { font-size: clamp(2.1rem, 10vw, 2.8rem); }
+}
+@media (max-width: 380px) {
+  .xp-skip { max-width: 44%; line-height: 1.25; }
+  .xp-book { padding-left: 14px; padding-right: 14px; }
+}
+/* Landscape phones / very short desktops: keep the intro clear of the persistent buttons */
+@media (max-height: 560px) and (min-width: 761px) {
+  .xp-intro .wordmark--xl .wordmark__main { font-size: 3.4rem; }
+  .xp-intro { bottom: 76px; }
+}
+
+/* ---- Phase 1.5 responsive fixes ---- */
+/* Shorter desktops/tablets: service card sits above the persistent bar instead of being centred */
+@media (min-width: 761px) and (max-height: 880px) {
+  .xp-services { top: auto; bottom: calc(clamp(18px, 3.4vh, 30px) + 62px); transform: none; }
+  .xp-service { padding: 22px 24px 20px; }
+  .xp-service__name { font-size: clamp(1.7rem, 3.2vw, 2.4rem); }
+  .xp-final { bottom: calc(clamp(18px, 3.4vh, 30px) + 62px); }
+}
+/* Narrow phones: header nav must fit on one line (Thai labels are long) */
+@media (max-width: 420px) {
+  .site-header__nav a { padding: 0 4px; font-size: .64rem; letter-spacing: .04em; white-space: nowrap; }
+  html[lang='th'] .site-header__nav a { font-size: .74rem; letter-spacing: 0; }
+}
+/* Final card on phones: compact, and never taller than the space between header and buttons */
+@media (max-width: 760px) {
+  .xp-final { max-height: calc(100svh - 230px); overflow-y: auto; overscroll-behavior: contain; }
+  .xp-final .xp-eyebrow { display: none; }
+  .xp-final__title { font-size: 1.8rem; }
+  .xp-final__grid { margin-top: 12px; }
+  .xp-final__grid dd { font-size: .85rem; }
+  .xp-final .xp-actions { margin-top: 16px; gap: 8px; }
+  .xp-final .btn { min-height: 44px; padding-top: 10px; padding-bottom: 10px; }
+}
+@media (max-width: 760px) and (max-height: 700px) {
+  .xp-final__grid > div:nth-child(4) { display: none; } /* LINE is also a button in the reception scene */
 }

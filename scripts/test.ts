@@ -170,4 +170,43 @@ await test('reminders: 24h and 2h windows, sent once, never after start', async 
   assert.equal(dueReminders([{ ...b, status: 'cancelled' }], start - H).length, 0);
 });
 
+// ---------- 3D walkthrough: camera motion & timeline ----------
+const CP = await import('./cameraPath.test-helpers');
+const TL = await import('../src/experience/config/sceneTimeline');
+
+for (const portrait of [false, true]) {
+  const label = portrait ? 'portrait' : 'desktop';
+  const pts = CP.samplePath(portrait);
+  await test(`walkthrough camera (${label}): no sudden acceleration between keys`, () => {
+    const j = CP.worstSpeedJump(pts);
+    assert.ok(j.ratio < 1.35, `speed jumps ${j.ratio.toFixed(2)}x at p=${j.p.toFixed(3)}`);
+  });
+  await test(`walkthrough camera (${label}): keeps >= 0.3 m clear of walls, door and furniture`, () => {
+    const c = CP.clearance(pts);
+    assert.ok(c.d >= 0.3, `${c.d.toFixed(2)} m from ${c.what} at p=${c.p.toFixed(3)}`);
+  });
+  await test(`walkthrough camera (${label}): door is fully open before the camera reaches it`, () => {
+    const d = CP.doorWhenReached(pts, 0.6);
+    assert.ok(d.open >= 0.99, `door only ${(d.open * 100).toFixed(0)}% open at p=${d.p.toFixed(3)}`);
+  });
+  await test(`walkthrough camera (${label}): final shot is stable from 98.5% to 100%`, () => {
+    const a = pts[Math.round(0.986 * CP.N)], b = pts[CP.N];
+    assert.ok(a.distanceTo(b) < 1e-6);
+  });
+}
+
+await test('walkthrough: service copy never overlaps and each is readable for >= 250 px of scroll', () => {
+  const ranges = TL.TOOLS.map((t) => TL.serviceFade(t.at));
+  for (let i = 1; i < ranges.length; i++) assert.ok(ranges[i][0] >= ranges[i - 1][3], `services ${i} and ${i + 1} overlap`);
+  const scrollPx = (TL.TRACK_VH.desktop / 100 - 1) * 784; // 1519x784 reference viewport
+  for (const r of ranges) assert.ok((r[2] - r[1]) * scrollPx >= 250);
+  for (const t of TL.TOOLS) assert.ok(TL.fade(t.at, TL.serviceFade(t.at)) === 1); // fully visible while the camera holds
+});
+
+await test('walkthrough: overlays appear in story order without overlapping', () => {
+  const o = TL.OVERLAYS;
+  const order = [o.intro, o.takeSeat, ...TL.TOOLS.map((t) => TL.serviceFade(t.at)), o.mirror, o.reception, o.final];
+  for (let i = 1; i < order.length; i++) assert.ok(order[i][0] >= order[i - 1][3] - 1e-9, `overlay ${i} starts before ${i - 1} ends`);
+});
+
 console.log(`\n${passed} passed${process.exitCode ? ', some FAILED' : ''}`);

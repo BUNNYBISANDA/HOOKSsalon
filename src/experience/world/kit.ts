@@ -260,7 +260,7 @@ export function createKit(opts: { mobile: boolean }) {
     tablet: std({ map: tabletTex, emissive: new THREE.Color('#ffffff'), emissiveMap: tabletTex, emissiveIntensity: 0.9 }),
     wallMark: std({ map: wallMarkTex, transparent: true, roughness: 0.6 }),
     numbers: numberTex.map((t) => std({ map: t, transparent: true, roughness: 0.8 })),
-    shadow: keep(new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, opacity: 0.7, color: '#000000' })),
+    shadow: keep(new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, opacity: 0.7, color: '#000000', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
   };
 
   // ---------- shared geometry ----------

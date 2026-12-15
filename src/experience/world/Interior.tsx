@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import type { V3 } from '../config/cameraPath';
-import { Box, ContactBlob, Cyl, Instances } from './parts';
+import { Box, ContactBlob, Cyl, Instances, NoShadows } from './parts';
 import { cushion, useKit } from './kit';
 
 export const STATIONS = [-3.2, -6.4, -9.6, -12.8];
@@ -59,6 +59,7 @@ export function Interior() {
       <Box size={[0.02, 0.08, 15]} mat={mats.blackMatte} position={[-4.99, 0.04, -7.5]} cast={false} />
       <Box size={[0.02, 0.08, 15]} mat={mats.blackMatte} position={[4.99, 0.04, -7.5]} cast={false} />
 
+      <NoShadows>
       {/* ceiling: track rails with spot cans, AC unit */}
       {[-1.4, 1.8].map((x) => <Box key={x} size={[0.04, 0.035, 13.6]} mat={mats.blackMatte} position={[x, 3.385, -7.8]} cast={false} />)}
       <Instances geometry={geo.cylLow} material={mats.blackSatin} items={SPOTS} cast={false} />
@@ -72,7 +73,7 @@ export function Interior() {
       {/* entrance wall on the left: black accent panel, HOOK screen, console, string bulbs */}
       <Box size={[0.04, 3.4, 3.6]} mat={mats.darkWall} position={[-4.98, 1.7, -2.45]} cast={false} />
       <Box size={[0.05, 0.64, 1.08]} mat={mats.blackSatin} position={[-4.93, 1.85, -2.4]} />
-      <mesh geometry={geo.plane} material={mats.tv} position={[-4.902, 1.85, -2.4]} rotation={[0, Math.PI / 2, 0]} scale={[1.0, 0.56, 1]} />
+      <mesh geometry={geo.plane} material={mats.tv} position={[-4.896, 1.85, -2.4]} rotation={[0, Math.PI / 2, 0]} scale={[1.0, 0.56, 1]} />
       <Box size={[0.45, 0.75, 1.9]} mat={mats.blackSatin} position={[-4.73, 0.375, -2.4]} />
       <Box size={[0.06, 0.06, 3.7]} mat={mats.charcoal} position={[-4.92, 2.66, -2.55]} />
       <Instances geometry={geo.sphere} material={mats.bulbWarm} items={BULBS} cast={false} />
@@ -93,6 +94,7 @@ export function Interior() {
       {SHELF_Y.map((y) => <Box key={y} size={[0.26, 0.03, 2.3]} mat={mats.blackSatin} position={[-4.87, y, -8.45]} />)}
       <Instances geometry={geo.cyl} material={mats.white} items={BOTTLES} />
       <Instances geometry={geo.cyl} material={mats.blackSatin} items={JARS} />
+      </NoShadows>
     </group>
   );
 }
