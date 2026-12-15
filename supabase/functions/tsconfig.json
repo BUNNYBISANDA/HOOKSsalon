@@ -1,0 +1,17 @@
+{
+  // Edge Functions run on Deno, not in the browser. Deno itself ignores this file (it reads
+  // deno.json); it only tells VS Code's built-in TypeScript about Deno globals and `npm:` imports
+  // so the editor stops flagging valid Deno code. With the Deno extension enabled for this
+  // folder (see .vscode/settings.json) the Deno language server takes over completely.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM"],
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": []
+  },
+  "include": ["**/*.ts"]
+}

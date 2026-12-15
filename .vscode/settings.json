@@ -1,0 +1,7 @@
+{
+  // Deno language server only for Supabase Edge Functions; the rest of the repo is Vite + TS.
+  "deno.enablePaths": ["supabase/functions"],
+  "files.eol": "\n",
+  "editor.tabSize": 2,
+  "search.exclude": { "**/node_modules": true, "dist": true }
+}

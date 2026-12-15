@@ -26,23 +26,39 @@ npm run build        # tsc --noEmit + vite build  → dist/index.html
 - Double booking is blocked in the data layer: `createBooking` re-checks hours, past time and overlap and writes in one synchronous step. In Postgres the same rule is an exclusion constraint.
 - Staff can add walk-in/phone/LINE bookings (same conflict check; staff may seat a walk-in at a time that has already started).
 
-## Folder map
+## Project structure
 
 ```
-src/config/shop.ts       shop facts: address, phone, LINE, hours, rating, social links  ← edit shop data here
-src/data/defaults.ts     service list, prices, PLACEHOLDER durations, barber placeholders
-src/data/repo.ts         the storage interface (the seam)
-src/data/localRepo.ts    localStorage implementation (demo)
-src/data/supabaseRepo.ts skeleton for Supabase (untested)
-src/data/index.ts        THE one line that picks the storage backend
-src/lib/availability.ts  pure rules (no storage / no React) — what the tests exercise
-src/automation/          messages, notification providers (stubs), reminder logic
-src/i18n/strings.ts      every UI string, Thai + English (TypeScript fails if a key is missing in either)
-src/public/ src/admin/   UI
-supabase/schema.sql      tables, exclusion constraint, RLS, RPCs
-supabase/functions/send-reminders/   scheduled reminder function (stub)
-scripts/test.ts          tests
+hook-menclub/
+├─ index.html                 entry page: meta tags, JSON-LD (static, for crawlers)
+├─ src/
+│  ├─ main.tsx                bootstraps React, language provider, global styles
+│  ├─ app/                    App shell and hash router (#/, #/about, #/book, #/admin)
+│  ├─ features/
+│  │  ├─ site/                public website: header, hero fallback, services, booking flow, visit…
+│  │  ├─ experience/          3D walkthrough (home): scroll controller, overlays, camera path
+│  │  │  ├─ config/           camera keys + scroll timeline  ← tune the walkthrough here
+│  │  │  └─ world/            three.js scene: exterior, interior, chairs, tools, lighting
+│  │  └─ admin/               staff schedule, bookings, settings (#/admin)
+│  ├─ data/                   storage seam: repo interface, localStorage + Supabase backends
+│  ├─ automation/             reminder rules, message templates, notification providers (stubs)
+│  ├─ lib/                    pure helpers: availability rules, time (Asia/Bangkok), phone, csv, ics
+│  ├─ i18n/                   every UI string, Thai + English
+│  ├─ config/shop.ts          shop facts: address, phone, LINE, hours, rating  ← edit shop data here
+│  ├─ assets/images/          photos bundled by Vite
+│  ├─ styles/                 global CSS, split by area (index.css imports them in cascade order)
+│  └─ types.ts                shared domain types
+├─ tests/                     `npm test`: booking rules + walkthrough camera checks
+├─ supabase/
+│  ├─ schema.sql              tables, exclusion constraint, RLS, RPCs
+│  └─ functions/              Deno Edge Functions (send-reminders); deno.json + editor shims
+├─ .vscode/                   workspace settings (Deno only for supabase/functions)
+└─ .env.example               environment variables (copy to .env.local)
 ```
+
+Key files: `src/data/index.ts` picks the storage backend in one line; `src/lib/availability.ts` holds the pure booking rules the tests exercise.
+
+**Editor:** install the recommended Deno extension (VS Code will prompt) for full Deno support in `supabase/functions`. Without it, the shims in that folder keep VS Code's TypeScript quiet.
 
 ## Change shop data
 
