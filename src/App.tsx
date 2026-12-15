@@ -5,7 +5,7 @@ import { useRoute } from './router';
 
 export function App() {
   const route = useRoute();
-  const section = route.page === 'home' || route.page === 'classic' ? route.section : null;
+  const section = route.page === 'home' ? route.section : null;
   const firstRender = useRef(true);
   useEffect(() => {
     // On the very first render let the browser restore the scroll position (refreshing midway
@@ -19,5 +19,5 @@ export function App() {
     if (!initial) window.scrollTo(0, 0);
   }, [route.page, section]);
 
-  return route.page === 'admin' ? <AdminApp /> : <PublicSite page={route.page} section={section} />;
+  return route.page === 'admin' ? <AdminApp /> : <PublicSite page={route.page} />;
 }

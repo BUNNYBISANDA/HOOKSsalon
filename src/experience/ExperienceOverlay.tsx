@@ -149,18 +149,26 @@ export function ExperienceOverlay() {
       {/* 04 — services */}
       {TOOLS.map((tool, i) => <ServiceCard key={tool.id} index={i} />)}
 
-      {/* 05 — the mirror frames the About content */}
+      {/* 05 — the About content sits inside the mirror glass */}
       <Scene range={OVERLAYS.mirror} className="xp-mirror" onFrame={mirrorIn}>
         <div className="xp-mirror__frame">
           <div className="xp-mirror__copy">
             <p className="xp-eyebrow">{t('aboutEyebrow')}</p>
             <h2 className="xp-mirror__title">{t('aboutTitle')}</h2>
             <p className="xp-mirror__lead">{t('aboutLead')}</p>
-            <a className="xp-link" href="#/about">{t('navAbout')} <IconArrow className="btn__icon" /></a>
+            <dl className="xp-mirror__stats">
+              <div><dt>{t('statRating')}</dt><dd><IconStar className="xp-mirror__star" />{SHOP.rating.toFixed(1)}</dd></div>
+              <div><dt>{t('statChairs')}</dt><dd>{SHOP.stationIds.length}</dd></div>
+              <div><dt>{t('statDays')}</dt><dd>7</dd></div>
+            </dl>
+            <div className="xp-actions">
+              <a className="btn btn--inverse btn--shine" href="#/book">{t('ctaBookNow')} <IconArrow className="btn__icon" /></a>
+              <a className="xp-link" href="#/about">{t('navAbout')} <IconArrow className="btn__icon" /></a>
+            </div>
           </div>
           <div className="xp-mirror__photos">
-            <img src={outsideImg} alt={t('altOutside')} loading="lazy" />
-            <img src={interiorImg} alt={t('altInside')} loading="lazy" />
+            <figure className="xp-mirror__photo xp-mirror__photo--a"><img src={outsideImg} alt={t('altOutside')} loading="lazy" /></figure>
+            <figure className="xp-mirror__photo xp-mirror__photo--b"><img src={interiorImg} alt={t('altInside')} loading="lazy" /></figure>
           </div>
         </div>
       </Scene>

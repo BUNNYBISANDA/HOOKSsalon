@@ -1,5 +1,6 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
 import type { V3 } from '../config/cameraPath';
 import { MIRROR_GLOW, ramp } from '../config/sceneTimeline';
 import { progress } from '../progress';
@@ -49,22 +50,58 @@ export function Reception() {
   );
 }
 
-/** Large back-wall mirror that becomes the frame for the About content. */
+const MIRROR_POS: V3 = [1.5, 1.55, -14.97];
+/** Visible glass of the feature mirror, in metres (the black frame adds 0.09 on each side). */
+const GLASS = { w: 2.42, h: 1.82 };
+const SMOKE = new THREE.Color('#15171a');
+const SILVER = new THREE.Color('#3a3e42');
+
+/**
+ * Large back-wall mirror that becomes the frame for the About content. As the camera arrives it
+ * darkens to smoked glass, and its on-screen rectangle is published as CSS variables
+ * (--mirror-x/y/w/h on <html>) so the HTML content sits exactly inside the glass.
+ */
 export function FeatureMirror() {
   const kit = useKit();
   const { mats, geo } = kit;
   const halo = useMemo(() => kit.keep(mats.bulb.clone()), [kit, mats]);
-  useFrame(() => {
-    const k = ramp(progress.value, MIRROR_GLOW.start, MIRROR_GLOW.end);
-    mats.featureMirror.emissive.setScalar(0.05 * k);
-    mats.featureMirror.roughness = 0.04 + 0.16 * k;
-    halo.emissiveIntensity = 0.6 + 1.6 * k;
+  const tmp = useMemo(() => ({ v: new THREE.Vector3(), last: [0, 0, 0, 0] }), []);
+  const published = useRef(false);
+  useFrame(({ camera, size }) => {
+    const p = progress.value;
+    const k = ramp(p, MIRROR_GLOW.start, MIRROR_GLOW.end);
+    const m = mats.featureMirror;
+    m.color.lerpColors(SILVER, SMOKE, k);
+    m.emissive.setScalar(0);
+    m.roughness = 0.04 + 0.26 * k; // soften the bright light reflections into a gentle haze
+    m.envMapIntensity = 1 - 0.75 * k;
+    halo.emissiveIntensity = 0.6 + 1.2 * k;
+
+    // project the glass corners only around the mirror scene
+    const root = document.documentElement.style;
+    if (p < MIRROR_GLOW.start - 0.03 || p > 0.87) {
+      if (published.current) { ['x', 'y', 'w', 'h'].forEach((n) => root.removeProperty(`--mirror-${n}`)); published.current = false; tmp.last.fill(0); }
+      return;
+    }
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+      tmp.v.set(MIRROR_POS[0] + (sx * GLASS.w) / 2, MIRROR_POS[1] + (sy * GLASS.h) / 2, MIRROR_POS[2] + 0.056).project(camera);
+      const px = (tmp.v.x * 0.5 + 0.5) * size.width;
+      const py = (-tmp.v.y * 0.5 + 0.5) * size.height;
+      x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+    }
+    const next = [x0, y0, x1 - x0, y1 - y0];
+    if (next.some((n, i) => Math.abs(n - tmp.last[i]) > 0.5)) {
+      ['x', 'y', 'w', 'h'].forEach((n, i) => root.setProperty(`--mirror-${n}`, `${next[i].toFixed(1)}px`));
+      tmp.last = next;
+      published.current = true;
+    }
   });
   return (
-    <group position={[1.5, 1.55, -14.97]}>
+    <group position={MIRROR_POS}>
       <mesh geometry={geo.plane} material={halo} position={[0, 0, -0.005]} scale={[2.78, 2.18, 1]} />
       <Box size={[2.6, 2.0, 0.05]} mat={mats.blackSatin} position={[0, 0, 0.02]} />
-      <Box size={[2.42, 1.82, 0.012]} mat={mats.featureMirror} position={[0, 0, 0.05]} cast={false} />
+      <Box size={[GLASS.w, GLASS.h, 0.012]} mat={mats.featureMirror} position={[0, 0, 0.05]} cast={false} />
     </group>
   );
 }

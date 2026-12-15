@@ -1,11 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
-import { SECTION_PROGRESS } from './experience/config/sceneTimeline';
-import { jumpTo } from './experience/progress';
 
 export type Route =
   | { page: 'home'; section: string | null }
-  | { page: 'classic'; section: string | null }
   | { page: 'about' }
   | { page: 'book' }
   | { page: 'admin' };
@@ -17,8 +14,9 @@ export function parseHash(hash: string): Route {
   if (section === 'about') return { page: 'about' };
   if (section === 'book') return { page: 'book' };
   if (section === 'classic') {
+    // the old classic page is now the home page; keep its links working
     const sub = path.split(/[/?]/)[1] ?? '';
-    return { page: 'classic', section: ['services', 'visit'].includes(sub) ? sub : null };
+    return { page: 'home', section: ['services', 'visit'].includes(sub) ? sub : null };
   }
   return { page: 'home', section: ['services', 'visit'].includes(section) ? section : null };
 }
@@ -33,11 +31,9 @@ export function useRoute(): Route {
   return parseHash(hash);
 }
 
-/** Scroll to a home-page section; on the 3D walkthrough, fly the camera to that scene instead. */
+/** Scroll to a home-page section. */
 export function scrollToSection(id: string) {
-  const el = document.getElementById(id);
-  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  else if (id in SECTION_PROGRESS) jumpTo(SECTION_PROGRESS[id]);
+  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 /** Query value from the hash, e.g. `#/book?service=cut` → getHashParam('service') === 'cut'. */

@@ -38,7 +38,7 @@ function LoadingScreen({ done }: { done: boolean }) {
  * progress (0..1) → camera, scene animation and HTML overlays. Long pages of scroll never block
  * booking: Book now and Skip are always on screen.
  */
-export function BarberExperience({ section, onFail }: { section: string | null; onFail: () => void }) {
+export function BarberExperience({ section, onFail, onInView }: { section: string | null; onFail: () => void; onInView?: (inView: boolean) => void }) {
   const { t } = useLang();
   const track = useRef<HTMLElement>(null);
   const [active, setActive] = useState(true);
@@ -55,6 +55,9 @@ export function BarberExperience({ section, onFail }: { section: string | null; 
   // the track height changed: recompute progress against the new length
   useEffect(() => { window.dispatchEvent(new Event('scroll')); }, [portraitTrack]);
 
+  const onInViewRef = useRef(onInView);
+  onInViewRef.current = onInView;
+
   // ScrollController: scroll position → progress. Lenis writes native scroll on its own frame
   // loop, so listening to `scroll` keeps one authoritative value with no extra smoothing or loop.
   useEffect(() => {
@@ -67,7 +70,7 @@ export function BarberExperience({ section, onFail }: { section: string | null; 
       setProgress(clamp01(max > 0 ? -r.top / max : 0));
       const inView = r.bottom > 0 && r.top < window.innerHeight;
       progress.inView = inView;
-      if (inView !== wasActive) { wasActive = inView; setActive(inView); }
+      if (inView !== wasActive) { wasActive = inView; setActive(inView); onInViewRef.current?.(inView); }
     };
     resetProgress();
     update();

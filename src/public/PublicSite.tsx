@@ -1,38 +1,38 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BarberExperience } from '../experience/BarberExperience';
 import { canRunExperience } from '../experience/capability';
 import { SHOP } from '../config/shop';
 import { fmtTime } from '../lib/time';
 import { useLang } from '../i18n/LangContext';
 import type { Booking as BookingT } from '../types';
-import { SectionLink } from '../router';
 import { About } from './About';
 import { BookingFlow } from './BookingFlow';
 import { Confirmation } from './Confirmation';
 import { useSmoothScroll, useTilt } from '../lib/motion';
 import { Marquee } from './Decor';
 import { Header } from './Header';
-import { Hero } from './Hero';
 import { HowItWorks, Stats } from './Highlights';
-import { IconArrow } from './Icons';
-import { Reveal } from './Reveal';
 import { Services } from './Services';
-import { Showcase3D } from './Showcase3D';
+import { StillHero } from './StillHero';
 import { StickyBar } from './StickyBar';
 import { Visit } from './Visit';
 import { Wordmark } from './Wordmark';
 
-export type PublicPage = 'home' | 'classic' | 'about' | 'book';
+export type PublicPage = 'home' | 'about' | 'book';
 
-export function PublicSite({ page, section }: { page: PublicPage; section: string | null }) {
+export function PublicSite({ page }: { page: PublicPage }) {
   const { t, lang } = useLang();
   const [booked, setBooked] = useState<BookingT | null>(null);
   useSmoothScroll(true);
   useTilt();
   const capable = useMemo(() => canRunExperience(), []);
   const [glFailed, setGlFailed] = useState(false);
-  const immersive = page === 'home' && capable && !glFailed;
-  const classic = page === 'classic' || (page === 'home' && !immersive);
+  const home = page === 'home';
+  const animated = capable && !glFailed;
+  const [heroInView, setHeroInView] = useState(home);
+  // the still photo hero is short; only the walkthrough keeps the header dark while it plays
+  const darkHeader = home && animated && heroInView;
+  const onHeroInView = useCallback((v: boolean) => setHeroInView(v), []);
 
   useEffect(() => {
     document.title =
@@ -51,20 +51,15 @@ export function PublicSite({ page, section }: { page: PublicPage; section: strin
       <a className="skip-link" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>
         {t('skip')}
       </a>
-      <Header page={page} overlay={immersive} />
+      <Header page={page} fixed={home} dark={darkHeader} />
       <main id="main" tabIndex={-1} key={page} className="page-in">
-        {immersive && <BarberExperience section={section} onFail={() => setGlFailed(true)} />}
-        {classic && (
+        {home && (
           <>
-            <Hero />
+            {animated
+              ? <BarberExperience section={null} onFail={() => setGlFailed(true)} onInView={onHeroInView} />
+              : <StillHero />}
             <Marquee />
-            <Showcase3D />
             <Services />
-            <Reveal className="container center-cta">
-              <SectionLink section="book" className="btn btn--solid btn--shine">
-                {t('ctaBookNow')} <IconArrow className="btn__icon" />
-              </SectionLink>
-            </Reveal>
             <HowItWorks />
             <Stats />
             <Visit />
@@ -88,12 +83,11 @@ export function PublicSite({ page, section }: { page: PublicPage; section: strin
           <Wordmark size="sm" />
           <p className="muted small">© {new Date().getFullYear()} {SHOP.name}</p>
           <span className="site-footer__links">
-            {immersive && <a className="small" href="#/classic">{t('expClassic')}</a>}
             <a className="small" href="#/admin">{t('staffLink')}</a>
           </span>
         </div>
       </footer>
-      {page !== 'book' && !immersive && <StickyBar />}
+      {page !== 'book' && !darkHeader && <StickyBar />}
     </>
   );
 }
