@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { repo } from '../../data';
-import { fmtPrice } from '../../lib/format';
-import { formatPhone } from '../../lib/phone';
-import { fmtDateLong, fmtTime } from '../../lib/time';
-import { useLang } from '../../i18n/LangContext';
-import type { StringKey } from '../../i18n/strings';
-import type { Booking, BookingStatus, ShopConfig } from '../../types';
+import { repo } from '@/services/data';
+import { fmtPrice } from '@/shared/lib/format';
+import { formatPhone } from '@/shared/lib/phone';
+import { fmtDateLong, fmtTime } from '@/shared/lib/time';
+import { useLang } from '@/shared/i18n/LangContext';
+import type { StringKey } from '@/shared/i18n/strings';
+import type { Booking, BookingStatus, ShopConfig } from '@/shared/types';
 import { Modal } from './Modal';
 
 export const STATUSES: Array<[BookingStatus, StringKey]> = [

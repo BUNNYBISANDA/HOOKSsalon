@@ -1,9 +1,9 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { useLang } from '../../i18n/LangContext';
-import { getLenis } from '../../lib/motion';
-import { IconArrow } from '../site/Icons';
-import { Wordmark } from '../site/Wordmark';
+import { useLang } from '@/shared/i18n/LangContext';
+import { getLenis } from '@/shared/lib/motion';
+import { IconArrow } from '@/shared/components/Icons';
+import { Wordmark } from '@/shared/components/Wordmark';
 import { isPortrait, isSmallDevice } from './capability';
 import { SECTION_PROGRESS, TRACK_VH, clamp01 } from './config/sceneTimeline';
 import { ExperienceOverlay } from './ExperienceOverlay';

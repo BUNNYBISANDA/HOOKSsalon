@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { AdminApp } from '../features/admin/AdminApp';
-import { PublicSite } from '../features/site/PublicSite';
+import { AdminApp } from '@/features/admin/AdminApp';
+import { PublicSite } from '@/features/website/PublicSite';
 import { useRoute } from './router';
 
 export function App() {

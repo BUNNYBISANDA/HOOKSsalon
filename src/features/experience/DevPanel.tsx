@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLang } from '../../i18n/LangContext';
+import { useLang } from '@/shared/i18n/LangContext';
 import { CAMERA_KEYS } from './config/cameraPath';
 import { SCENES } from './config/sceneTimeline';
 import { cameraState, debugFlags, rendererState } from './debug';

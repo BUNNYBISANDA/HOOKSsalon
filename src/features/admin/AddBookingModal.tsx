@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { BookingError, repo } from '../../data';
-import { notifyBookingConfirmed } from '../../automation/notifications';
-import { slotStarts } from '../../lib/availability';
-import { fmtTime } from '../../lib/time';
-import { isValidThaiPhone } from '../../lib/phone';
-import { useLang } from '../../i18n/LangContext';
-import type { BookingSource, ShopConfig } from '../../types';
+import { BookingError, repo } from '@/services/data';
+import { notifyBookingConfirmed } from '@/services/automation/notifications';
+import { slotStarts } from '@/shared/lib/availability';
+import { fmtTime } from '@/shared/lib/time';
+import { isValidThaiPhone } from '@/shared/lib/phone';
+import { useLang } from '@/shared/i18n/LangContext';
+import type { BookingSource, ShopConfig } from '@/shared/types';
 import { Modal } from './Modal';
 
 const SOURCES: Array<[BookingSource, 'srcWalkIn' | 'srcPhone' | 'srcLine']> = [

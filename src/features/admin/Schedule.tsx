@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
-import { CLOSE_MIN, OPEN_MIN, STEP_MIN, slotStarts } from '../../lib/availability';
-import { fmtPrice } from '../../lib/format';
-import { useBookings, useConfig, useNow } from '../../lib/hooks';
-import { addDays, fmtDateLong, fmtTime } from '../../lib/time';
-import { SHOP } from '../../config/shop';
-import { useLang } from '../../i18n/LangContext';
-import type { Booking } from '../../types';
+import { CLOSE_MIN, OPEN_MIN, STEP_MIN, slotStarts } from '@/shared/lib/availability';
+import { fmtPrice } from '@/shared/lib/format';
+import { useBookings, useConfig } from '@/services/data/hooks';
+import { useNow } from '@/shared/lib/useNow';
+import { addDays, fmtDateLong, fmtTime } from '@/shared/lib/time';
+import { SHOP } from '@/shared/config/shop';
+import { useLang } from '@/shared/i18n/LangContext';
+import type { Booking } from '@/shared/types';
 import { AddBookingModal } from './AddBookingModal';
 import { BookingModal, STATUSES } from './BookingModal';
 

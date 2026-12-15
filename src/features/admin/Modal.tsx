@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
-import { useLang } from '../../i18n/LangContext';
+import { useLang } from '@/shared/i18n/LangContext';
 
 /** Native <dialog>: focus trap, Esc to close and backdrop come from the browser. */
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {

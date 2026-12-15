@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
-import { readOutbox } from '../../automation/notifications';
-import type { LogEntry } from '../../automation/notifications';
-import { repo } from '../../data';
-import { bookingsToCsv } from '../../lib/csv';
-import { downloadText } from '../../lib/ics';
-import { useConfig } from '../../lib/hooks';
-import { STATION_IDS } from '../../lib/availability';
-import { useLang } from '../../i18n/LangContext';
-import type { ShopConfig } from '../../types';
+import { readOutbox } from '@/services/automation/notifications';
+import type { LogEntry } from '@/services/automation/notifications';
+import { repo } from '@/services/data';
+import { downloadText } from '@/shared/lib/download';
+import { useConfig } from '@/services/data/hooks';
+import { STATION_IDS } from '@/shared/lib/availability';
+import { useLang } from '@/shared/i18n/LangContext';
+import type { ShopConfig } from '@/shared/types';
+import { bookingsToCsv } from './csv';
 
 export function Settings() {
   const { t, serviceName, barberName } = useLang();

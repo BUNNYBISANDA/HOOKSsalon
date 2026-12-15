@@ -1,8 +1,8 @@
 /* Geometry probes for the walkthrough camera (used by scripts/test.ts). */
 import * as THREE from 'three';
-import { createCameraSampler } from '../../src/features/experience/cameraSampler';
-import { CAMERA_KEYS } from '../../src/features/experience/config/cameraPath';
-import { DOOR, ramp } from '../../src/features/experience/config/sceneTimeline';
+import { createCameraSampler } from '@/features/experience/cameraSampler';
+import { CAMERA_KEYS } from '@/features/experience/config/cameraPath';
+import { DOOR, ramp } from '@/features/experience/config/sceneTimeline';
 
 export const N = 6000;
 

@@ -7,6 +7,9 @@ export type Route =
   | { page: 'book' }
   | { page: 'admin' };
 
+/** Pages rendered by the public website (everything except the staff admin). */
+export type PublicPage = Exclude<Route['page'], 'admin'>;
+
 export function parseHash(hash: string): Route {
   const path = hash.replace(/^#\/?/, '');
   if (path.startsWith('admin')) return { page: 'admin' };

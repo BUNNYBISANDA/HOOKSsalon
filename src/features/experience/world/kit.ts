@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 import * as THREE from 'three';
-import { SHOP } from '../../../config/shop';
-import { fmtTime } from '../../../lib/time';
+import { SHOP } from '@/shared/config/shop';
+import { fmtTime } from '@/shared/lib/time';
 
 /**
  * Shared textures, materials and geometry for the whole world. Built once, shared by every mesh,

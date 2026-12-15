@@ -14,11 +14,11 @@ const store = new Map<string, string>();
   },
 };
 
-const { createLocalRepo } = await import('../src/data/localRepo');
-const { BookingError } = await import('../src/data/repo');
-const A = await import('../src/lib/availability');
-const { bangkokNow, instantMs, addDays } = await import('../src/lib/time');
-const { isValidThaiPhone, normalizePhone } = await import('../src/lib/phone');
+const { createLocalRepo } = await import('@/services/data/localRepo');
+const { BookingError } = await import('@/services/data/repo');
+const A = await import('@/shared/lib/availability');
+const { bangkokNow, instantMs, addDays } = await import('@/shared/lib/time');
+const { isValidThaiPhone, normalizePhone } = await import('@/shared/lib/phone');
 
 let passed = 0;
 async function test(name: string, fn: () => void | Promise<void>) {
@@ -155,7 +155,7 @@ await test('slot grid is 10:30 … 19:00 every 30 minutes', () => {
 });
 
 await test('reminders: 24h and 2h windows, sent once, never after start', async () => {
-  const { dueReminders } = await import('../src/automation/reminders');
+  const { dueReminders } = await import('@/services/automation/reminders');
   const repo = createLocalRepo();
   const b = await repo.createBooking({ ...base, serviceId: 'cut', startMin: T(15), stationId: 1 });
   const start = instantMs(b.date, b.startMin);
@@ -172,7 +172,7 @@ await test('reminders: 24h and 2h windows, sent once, never after start', async 
 
 // ---------- 3D walkthrough: camera motion & timeline ----------
 const CP = await import('./helpers/cameraPath');
-const TL = await import('../src/features/experience/config/sceneTimeline');
+const TL = await import('@/features/experience/config/sceneTimeline');
 
 for (const portrait of [false, true]) {
   const label = portrait ? 'portrait' : 'desktop';

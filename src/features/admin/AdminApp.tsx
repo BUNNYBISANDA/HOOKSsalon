@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ADMIN_PIN, SHOW_PIN_HINT } from '../../config/shop';
-import { runReminderTick } from '../../automation/tick';
-import { useLang } from '../../i18n/LangContext';
-import { Wordmark } from '../site/Wordmark';
+import { ADMIN_PIN, SHOW_PIN_HINT } from '@/shared/config/shop';
+import { runReminderTick } from '@/services/automation/tick';
+import { useLang } from '@/shared/i18n/LangContext';
+import { Wordmark } from '@/shared/components/Wordmark';
 import { Schedule } from './Schedule';
 import { Settings } from './Settings';
 

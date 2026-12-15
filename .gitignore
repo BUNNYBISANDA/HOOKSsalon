@@ -1,13 +1,22 @@
 # dependencies
 node_modules
 
-# build output
+# build and tool output
 dist
+coverage
+.vite
+.cache
+*.tsbuildinfo
 
-# local env files (see .env.example)
+# local environment (keep .env.example tracked)
 .env
-.env.local
+.env.*
+!.env.example
 *.local
+
+# Supabase CLI local state
+supabase/.branches
+supabase/.temp
 
 # editor / OS
 .DS_Store
@@ -16,5 +25,7 @@ Thumbs.db
 !.vscode/settings.json
 !.vscode/extensions.json
 
-# logs
+# logs and temp files
 *.log
+npm-debug.log*
+*.tmp

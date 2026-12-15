@@ -1,6 +1,8 @@
-/* Global stylesheet. Order matters: later files refine earlier ones. */
+/* Global stylesheet. Order is the cascade: shared layers first, then each feature's own styles. */
 @import './base.css';
 @import './components.css';
-@import './admin.css';
 @import './motion.css';
-@import './experience.css';
+@import '../features/booking/booking.css';
+@import '../features/admin/admin.css';
+@import '../features/website/website.css';
+@import '../features/experience/experience.css';
