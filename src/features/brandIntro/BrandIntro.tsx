@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useLayoutEffect, useRef } from 'react';
 import { useLang } from '@/shared/i18n/LangContext';
 import { getLenis } from '@/shared/lib/motion';
 import { LOGO_IN_STAGE, ScissorsLogo } from './ScissorsLogo';
@@ -61,7 +61,9 @@ export function BrandIntro({ appReady, onDone }: { appReady: boolean; onDone: ()
     } else onDoneRef.current();
   }, []);
 
-  useEffect(() => {
+  // Layout effect on purpose: its cleanup runs in the SAME commit that removes the overlay, i.e. before paint, so the
+  // animated logo disappears and the real header logo appears in one rendering update (no one-frame gap).
+  useLayoutEffect(() => {
     const html = document.documentElement;
     html.dataset.intro = 'playing';
     html.removeAttribute('data-intro-pre');
@@ -87,7 +89,7 @@ export function BrandIntro({ appReady, onDone }: { appReady: boolean; onDone: ()
       if (actionsEl.current) actionsEl.current.style.opacity = String(1 - seg(t, T.reveal[0], T.reveal[0] + 0.15));
 
       if (t > T.reveal[0]) {
-        c.flip = planFlip(stage); // re-measured every frame: header position/size can change while it plays
+        c.flip = planFlip(stage, rootEl.current ?? document.documentElement); // re-measured every frame: header position/size can change while it plays
         if (html.dataset.intro !== 'reveal') html.dataset.intro = 'reveal';
         const k = easeInOut(seg(t, T.reveal[0] + 0.04, TOTAL));
         if (c.flip) {
@@ -196,13 +198,16 @@ interface FlipPlan { tx: number; ty: number; scale: number; ox: number; oy: numb
  * exactly on it at any viewport size. The stage is centred in the viewport, so its untransformed box is
  * known from layout sizes alone.
  */
-function planFlip(stage: HTMLElement): FlipPlan | null {
+function planFlip(stage: HTMLElement, root: HTMLElement): FlipPlan | null {
   const target = document.querySelector<HTMLElement>('.site-header__brand .wordmark');
   const dest = target?.getBoundingClientRect();
   // (the <img> is height:auto, so before it decodes only its width and centre line are reliable)
   if (!dest || dest.width < 8) return null;
   const sw = stage.offsetWidth, sh = stage.offsetHeight;
-  const sx = (document.documentElement.clientWidth - sw) / 2, sy = (window.innerHeight - sh) / 2;
+  // The stage is centred in the overlay, so measure the OVERLAY (a fixed inset:0 box = the exact layout viewport).
+  // documentElement.clientWidth / innerHeight are not the same thing: with scroll locked and the scrollbar gutter
+  // reserved they include the gutter, which used to put the landing spot half a gutter (7.5px) off the real logo.
+  const sx = (root.clientWidth - sw) / 2, sy = (root.clientHeight - sh) / 2;
   const lw = LOGO_IN_STAGE.w * sw, lh = LOGO_IN_STAGE.h * sh;
   const lx = sx + LOGO_IN_STAGE.x * sw, ly = sy + LOGO_IN_STAGE.y * sh;
   const lcx = lx + lw / 2, lcy = ly + lh / 2;

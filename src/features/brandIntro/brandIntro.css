@@ -14,7 +14,7 @@
 .bi__btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 /* while the intro owns the screen */
-html[data-intro] { overflow: hidden; }
+html[data-intro] { overflow: hidden; background: #000; } /* gutter stays reserved (base.css) and black while the page is locked */
 html[data-intro] .site-header { opacity: 0; }
 html[data-intro='reveal'] .site-header { opacity: 1; transition: opacity .5s ease; }
 html[data-intro] .site-header__brand .wordmark { visibility: hidden; }
