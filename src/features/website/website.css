@@ -300,6 +300,7 @@ html[lang] .site-header .lang-toggle button { letter-spacing: -0.015em; }
 .site-header .hdr-account-panel svg { width: 18px; height: 18px; stroke-width: 2.25; }
 .site-header .avatar { display: grid; place-items: center; border-radius: 50%; background: #333; color: #fff; transition: none; flex: none; width: 32px; height: 32px; font-size: 14px; font-weight: 700; }
 .site-header .avatar svg { width: 18px; height: 18px; }
+.site-header .avatar__initial { line-height: 1; text-box: trim-both cap alphabetic; }
 .hdr-account__name { overflow: hidden; text-overflow: ellipsis; }
 .site-header__desktop-tools .avatar { width: 40px; height: 40px; font-size: 15px; }
 .site-header .hdr-account__chevron { width: 14px; height: 14px; flex: none; }
