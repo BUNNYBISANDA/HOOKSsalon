@@ -140,7 +140,7 @@ export function Header({ page, fixed = false }: { page: PublicPage; fixed?: bool
     return (
       <div className="hdr-account-group">
         <button ref={mobile ? mobileAccount : desktopAccount} type="button" className={`hdr-account${mobile ? ' hdr-account--mobile' : ''}`} aria-label={customerName || t('navAccount')} aria-expanded={expanded} aria-controls={panelId} onClick={() => { setSignOutError(false); setAccountOpen(expanded ? null : placement); }}>
-          <span className="avatar" aria-hidden="true">{initial || <IconUser strokeWidth={2.25} />}</span>{mobile && <><span className="hdr-account__name">{firstName || t('navAccountShort')}</span><IconChevron className="hdr-account__chevron" strokeWidth={2.25} /></>}
+          <span className="avatar" aria-hidden="true">{initial ? <span className="avatar__initial">{initial}</span> : <IconUser strokeWidth={2.25} />}</span>{mobile && <><span className="hdr-account__name">{firstName || t('navAccountShort')}</span><IconChevron className="hdr-account__chevron" strokeWidth={2.25} /></>}
         </button>
         <div id={panelId} className="hdr-account-panel" hidden={!expanded}>
           {!mobile && <div className={`hdr-account-panel__identity${firstName ? ' hdr-account-panel__identity--name' : ''}`}>{firstName || t('navYourAccount')}</div>}
