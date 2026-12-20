@@ -22,6 +22,8 @@ export interface Barber {
   /** Empty string = placeholder "Barber N" is shown. */
   name: string;
   stationId: number;
+  /** Where new-booking emails for this barber go. Staff-only data (never sent to the public site on Supabase). */
+  email?: string;
 }
 
 export interface ShopConfig {
@@ -47,9 +49,22 @@ export interface Booking {
   customerName: string;
   /** Normalised 0XXXXXXXXX, may be empty for staff-made bookings */
   phone: string;
+  /** Customer's email for the confirmation (web bookings by signed-in customers). */
+  email?: string;
+  /** Signed-in customer who made the booking (web bookings). */
+  userId?: string;
   note: string;
   status: BookingStatus;
   source: BookingSource;
   createdAt: string;
   remindersSent: Array<'24h' | '2h'>;
+}
+
+/** A signed-in customer's details, used to fill in their bookings. */
+export interface CustomerProfile {
+  name: string;
+  /** Normalised 0XXXXXXXXX */
+  phone: string;
+  email: string;
+  lang: Lang;
 }

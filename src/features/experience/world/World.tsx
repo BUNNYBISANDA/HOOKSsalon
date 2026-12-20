@@ -14,7 +14,7 @@ import { createKit, KitContext } from './kit';
 import { Lighting } from './Lighting';
 import { NoShadows } from './parts';
 import { FeatureMirror, Reception } from './Reception';
-import { Tools } from './Tools';
+import { PriceScreen } from './PriceScreen';
 import { Workstation } from './Workstation';
 
 /** The hero chair at station 1 turns from its mirror to face the arriving camera. */
@@ -81,7 +81,7 @@ function World({ mobile, maxDpr, onReady }: { mobile: boolean; maxDpr: number; o
         <Reception />
         <FeatureMirror />
       </NoShadows>
-      <Tools />
+      <PriceScreen />
       <Dust count={mobile ? 120 : 260} />
     </KitContext.Provider>
   );

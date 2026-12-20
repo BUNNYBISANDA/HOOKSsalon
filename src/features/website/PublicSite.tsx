@@ -5,13 +5,15 @@ import { fmtTime } from '@/shared/lib/time';
 import { useLang } from '@/shared/i18n/LangContext';
 import type { PublicPage } from '@/app/router';
 import type { Booking as BookingT } from '@/shared/types';
+import { AccountPage } from '@/features/auth';
 import { BookingFlow, Confirmation } from '@/features/booking';
+import { useAuth } from '@/services/auth';
+import { loginHash } from '@/app/router';
 import { useSmoothScroll, useTilt } from '@/shared/lib/motion';
 import { Wordmark } from '@/shared/components/Wordmark';
 import { About } from './About';
 import { Marquee } from './Decor';
 import { Header } from './Header';
-import { HowItWorks, Stats } from './Highlights';
 import { Services } from './Services';
 import { StillHero } from './StillHero';
 import { StickyBar } from './StickyBar';
@@ -19,6 +21,7 @@ import { Visit } from './Visit';
 
 export function PublicSite({ page }: { page: PublicPage }) {
   const { t, lang } = useLang();
+  const auth = useAuth();
   const [booked, setBooked] = useState<BookingT | null>(null);
   useSmoothScroll(true);
   useTilt();
@@ -30,6 +33,14 @@ export function PublicSite({ page }: { page: PublicPage }) {
   // the still photo hero is short; only the walkthrough keeps the header dark while it plays
   const darkHeader = home && animated && heroInView;
   const onHeroInView = useCallback((v: boolean) => setHeroInView(v), []);
+
+  // Booking needs a signed-in customer with a complete profile (name, phone, email).
+  const needsLogin = page === 'book' && auth.status === 'ready' && !auth.canBook;
+  useEffect(() => {
+    // (StrictMode runs effects twice in dev: never wrap a login URL inside another)
+    if (needsLogin && !window.location.hash.startsWith('#/login')) window.location.replace(loginHash(window.location.hash || '#/book'));
+  }, [needsLogin]);
+  const bookingReady = page === 'book' && auth.status === 'ready' && auth.canBook;
 
   useEffect(() => {
     document.title =
@@ -57,13 +68,13 @@ export function PublicSite({ page }: { page: PublicPage }) {
               : <StillHero />}
             <Marquee />
             <Services />
-            <HowItWorks />
-            <Stats />
             <Visit />
           </>
         )}
         {page === 'about' && <About />}
-        {page === 'book' && (
+        {page === 'account' && <AccountPage />}
+        {page === 'book' && !bookingReady && <section className="section book-page" aria-busy="true"><div className="container" /></section>}
+        {page === 'book' && bookingReady && (
           <section id="book" className="section book-page" aria-labelledby="book-title">
             <div className="container">
               {booked ? (

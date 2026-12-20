@@ -9,7 +9,10 @@ export type BookingErrorCode =
   | 'INVALID_NAME'
   | 'INVALID_PHONE'
   | 'INVALID_STATION'
-  | 'NOT_FOUND';
+  | 'NOT_FOUND'
+  | 'NOT_SIGNED_IN'
+  | 'PROFILE_INCOMPLETE'
+  | 'TOO_LATE';
 
 export class BookingError extends Error {
   constructor(public code: BookingErrorCode, message?: string) {
@@ -26,6 +29,9 @@ export interface CreateBookingInput {
   stationId: number | null;
   customerName: string;
   phone: string;
+  /** Web bookings: the signed-in customer's email and user id (the confirmation email goes there). */
+  email?: string;
+  userId?: string;
   note?: string;
   source: BookingSource;
   /** Staff only: allow a start time that has already begun (walk-ins). The public site never sets this. */
@@ -58,6 +64,11 @@ export interface Repo {
   setStatus(id: string, status: BookingStatus): Promise<void>;
   markReminderSent(id: string, kind: '24h' | '2h'): Promise<void>;
   customerStats(phone: string): Promise<CustomerStats>;
+
+  /** Signed-in customer: their own bookings, newest first. */
+  listMyBookings(userId: string): Promise<Booking[]>;
+  /** Signed-in customer: cancel one of their own upcoming bookings. Throws BookingError('NOT_FOUND' | 'TOO_LATE'). */
+  cancelMyBooking(userId: string, bookingId: string): Promise<Booking>;
 
   /** Demo helpers (localStorage only) */
   loadSample(): Promise<void>;

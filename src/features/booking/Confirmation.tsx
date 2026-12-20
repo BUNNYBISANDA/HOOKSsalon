@@ -3,6 +3,7 @@ import { SHOP } from '@/shared/config/shop';
 import { confirmationMessage } from '@/services/automation/messages';
 import { fmtPrice } from '@/shared/lib/format';
 import { useConfig } from '@/services/data/hooks';
+import { useAuth } from '@/services/auth';
 import { downloadText } from '@/shared/lib/download';
 import { fmtDateLong, fmtTime } from '@/shared/lib/time';
 import { useLang } from '@/shared/i18n/LangContext';
@@ -12,6 +13,7 @@ import { buildIcs } from './ics';
 export function Confirmation({ booking: b, onAnother }: { booking: Booking; onAnother: () => void }) {
   const { t, lang, serviceName, barberName } = useLang();
   const cfg = useConfig();
+  const auth = useAuth();
   const [copied, setCopied] = useState(false);
   const service = cfg?.services.find((s) => s.id === b.serviceId);
   const barber = cfg?.barbers.find((x) => x.id === b.barberId);
@@ -33,6 +35,11 @@ export function Confirmation({ booking: b, onAnother }: { booking: Booking; onAn
       <p className="eyebrow">{t('bookEyebrow')}</p>
       <h2 className="h2" id="book-title">{t('confTitle')}</h2>
       <p className="muted">{t('confLead')}</p>
+      {b.email && (
+        <p className="notice" role="status">
+          {t('confEmailSent', { email: b.email })}{auth.demo ? ` ${t('confEmailDemo')}` : ''}
+        </p>
+      )}
 
       <div className="code-box">
         <span className="eyebrow eyebrow--plain">{t('sCode')}</span>

@@ -3,6 +3,7 @@
 @import './components.css';
 @import './motion.css';
 @import '../features/booking/booking.css';
+@import '../features/auth/auth.css';
 @import '../features/admin/admin.css';
 @import '../features/website/website.css';
 @import '../features/experience/experience.css';

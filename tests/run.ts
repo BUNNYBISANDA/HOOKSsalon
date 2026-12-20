@@ -195,18 +195,145 @@ for (const portrait of [false, true]) {
   });
 }
 
-await test('walkthrough: service copy never overlaps and each is readable for >= 250 px of scroll', () => {
-  const ranges = TL.TOOLS.map((t) => TL.serviceFade(t.at));
-  for (let i = 1; i < ranges.length; i++) assert.ok(ranges[i][0] >= ranges[i - 1][3], `services ${i} and ${i + 1} overlap`);
-  const scrollPx = (TL.TRACK_VH.desktop / 100 - 1) * 784; // 1519x784 reference viewport
-  for (const r of ranges) assert.ok((r[2] - r[1]) * scrollPx >= 250);
-  for (const t of TL.TOOLS) assert.ok(TL.fade(t.at, TL.serviceFade(t.at)) === 1); // fully visible while the camera holds
-});
-
 await test('walkthrough: overlays appear in story order without overlapping', () => {
   const o = TL.OVERLAYS;
-  const order = [o.intro, o.takeSeat, ...TL.TOOLS.map((t) => TL.serviceFade(t.at)), o.mirror, o.reception, o.final];
+  const order = [o.intro, o.takeSeat, o.mirror, o.reception, o.final];
   for (let i = 1; i < order.length; i++) assert.ok(order[i][0] >= order[i - 1][3] - 1e-9, `overlay ${i} starts before ${i - 1} ends`);
+});
+
+
+// ───────────── sign-in, account and email ─────────────
+const { safeNext, loginHash, parseHash } = await import('@/app/router');
+const { cleanCode, isProfileComplete, isValidEmail, toE164, fromE164 } = await import('@/services/auth/types');
+const { createDemoAuth, DEMO_CODE } = await import('@/services/auth/demoAuth');
+const { AuthError } = await import('@/services/auth/types');
+const E = await import('@/services/automation/emailTemplates');
+const { generated } = await import('../scripts/sync-functions');
+const { readFileSync } = await import('node:fs');
+const { errorCode } = await import('@/services/data/supabaseRepo');
+
+console.log('\nSign-in, account and email');
+
+await test('login redirect only returns to safe in-site pages', () => {
+  assert.equal(safeNext('/book?service=cut'), '#/book?service=cut');
+  assert.equal(safeNext('#/account'), '#/account');
+  assert.equal(safeNext(null), '#/');
+  for (const bad of ['https://evil.example', '//evil.example', 'javascript:alert(1)', '/login?next=/book', '/<script>']) assert.equal(safeNext(bad), '#/', bad);
+});
+
+await test('loginHash round-trips the page to return to, including its query', () => {
+  const h = loginHash('#/book?service=cut-wash');
+  assert.equal(h, '#/login?next=%2Fbook%3Fservice%3Dcut-wash');
+  const next = new URLSearchParams(h.split('?')[1]).get('next');
+  assert.equal(safeNext(next), '#/book?service=cut-wash');
+  assert.deepEqual(parseHash(h), { page: 'login' });
+  assert.deepEqual(parseHash('#/account'), { page: 'account' });
+});
+
+await test('one-time code input: digits only, six at most, paste-friendly', () => {
+  assert.equal(cleanCode('12 34-56'), '123456');
+  assert.equal(cleanCode('1234567890'), '123456');
+  assert.equal(cleanCode('abc'), '');
+});
+
+await test('phone numbers convert to and from the international form', () => {
+  assert.equal(toE164('099 059 2205'), '+66990592205');
+  assert.equal(toE164('+66990592205'), '+66990592205');
+  assert.equal(fromE164('+66990592205'), '0990592205');
+  assert.equal(fromE164(null), null);
+});
+
+await test('a booking needs name + valid Thai phone + valid email', () => {
+  const ok = { name: 'Somchai', phone: '0990592205', email: 'a@b.co', lang: 'th' as const };
+  assert.ok(isProfileComplete(ok));
+  assert.ok(!isProfileComplete({ ...ok, name: ' ' }));
+  assert.ok(!isProfileComplete({ ...ok, phone: '12345' }));
+  assert.ok(!isProfileComplete({ ...ok, email: 'nope' }));
+  assert.ok(!isProfileComplete(null));
+  assert.ok(isValidEmail(' me@shop.com ') && !isValidEmail('me@shop'));
+});
+
+await test('demo sign-in: phone code, profile, one phone = one account, sign out', async () => {
+  const a = createDemoAuth();
+  await assert.rejects(a.verifyPhoneCode('0990592205', '000000'), (e: unknown) => e instanceof AuthError && e.code === 'BAD_CODE');
+  await assert.rejects(a.sendPhoneCode('12345'), (e: unknown) => e instanceof AuthError && e.code === 'INVALID_PHONE');
+  await a.verifyPhoneCode('0990592205', DEMO_CODE);
+  let s = await a.load();
+  assert.equal(s.user?.phone, '0990592205');
+  assert.equal(s.profile, null);
+  await a.saveProfile({ name: ' Somchai ', phone: '099 059 2205', email: 'a@b.co', lang: 'en' });
+  s = await a.load();
+  assert.equal(s.profile?.name, 'Somchai');
+  assert.equal(s.profile?.phone, '0990592205');
+  await a.signOut();
+  assert.equal((await a.load()).user, null);
+  // a different account cannot take the same phone number
+  await a.signInWithGoogle('#/');
+  await assert.rejects(a.saveProfile({ name: 'Other', phone: '0990592205', email: 'o@b.co', lang: 'th' }), (e: unknown) => e instanceof AuthError && e.code === 'PHONE_TAKEN');
+});
+
+await test('customers see and cancel only their own upcoming bookings', async () => {
+  const repo = createLocalRepo();
+  const mine = await repo.createBooking({ ...base, serviceId: 'cut', startMin: T(12), stationId: 1, email: 'me@x.co', userId: 'u1' });
+  await repo.createBooking({ ...base, serviceId: 'cut', startMin: T(13), stationId: 1, email: 'you@x.co', userId: 'u2' });
+  assert.deepEqual((await repo.listMyBookings('u1')).map((b) => b.id), [mine.id]);
+  await rejects(repo.cancelMyBooking('u2', mine.id), 'NOT_FOUND');
+  const done = await repo.cancelMyBooking('u1', mine.id);
+  assert.equal(done.status, 'cancelled');
+  await rejects(repo.cancelMyBooking('u1', mine.id), 'TOO_LATE'); // already cancelled
+  // the freed slot can be booked again
+  await repo.createBooking({ ...base, serviceId: 'cut', startMin: T(12), stationId: 1 });
+});
+
+await test('database errors map to booking error codes', () => {
+  assert.equal(errorCode('slot_taken'), 'SLOT_TAKEN');
+  assert.equal(errorCode('conflicting key value violates exclusion constraint "no_double_booking"'), 'SLOT_TAKEN');
+  assert.equal(errorCode('not_signed_in'), 'NOT_SIGNED_IN');
+  assert.equal(errorCode('profile_incomplete'), 'PROFILE_INCOMPLETE');
+  assert.equal(errorCode('too_late'), 'TOO_LATE');
+  assert.equal(errorCode('past'), 'PAST');
+});
+
+const shop = (await import('../supabase/functions/_shared/shop')).SHOP;
+const eb = {
+  code: 'HK-7K3QM', date: '2026-12-24', startMin: 14 * 60 + 30, endMin: 15 * 60 + 30, serviceTh: 'ตัด + สระ', serviceEn: 'Haircut + wash',
+  stationId: 2, barberName: 'Nong', barberId: 2, price: 400, customerName: 'A <b>Bold</b> Name', phone: '0990592205', email: 'a@b.co', note: 'fade, please',
+};
+
+await test('customer confirmation email: bilingual, black & white, escapes input', () => {
+  const th = E.customerConfirmationEmail(eb, shop, 'th');
+  const en = E.customerConfirmationEmail(eb, shop, 'en');
+  assert.match(th.subject, /HK-7K3QM/);
+  assert.match(en.html, /Haircut \+ wash/);
+  assert.match(th.html, /ตัด \+ สระ/);
+  assert.match(en.html, /14:30–15:30/);
+  assert.match(en.html, /฿400/);
+  assert.ok(!en.html.includes('<b>Bold</b>'), 'customer-controlled text must be escaped');
+  assert.match(en.html, /A &lt;b&gt;Bold&lt;\/b&gt; Name/);
+  assert.ok(!/#[0-9a-f]{6}/i.test(en.html.replace(/#(000|fff|f2f2f2|d9d9d9|595959|262626)\b/gi, '')), 'no colours other than black/white/greys');
+  assert.match(en.text, /HK-7K3QM/);
+});
+
+await test('barber email names the customer, phone, time and note', () => {
+  const m = E.barberNewBookingEmail(eb, shop);
+  for (const needle of ['0990592205', '14:30', 'fade, please', 'HK-7K3QM']) assert.ok(m.text.includes(needle), needle);
+  assert.match(m.subject, /14:30/);
+});
+
+await test('cancellation emails and the calendar file', () => {
+  assert.match(E.cancellationEmail(eb, shop, 'en', 'customer').subject, /cancelled/i);
+  const ics = E.icsEvent(eb, shop, 'en', new Date('2026-12-18T00:00:00Z'));
+  assert.match(ics, /DTSTART;TZID=Asia\/Bangkok:20261224T143000/);
+  assert.match(ics, /DTEND;TZID=Asia\/Bangkok:20261224T153000/);
+  assert.match(ics, /UID:HK-7K3QM@hook-menclub/);
+  assert.ok(ics.split('\r\n').every((l) => l.length > 0));
+});
+
+await test('Edge Function copies of the email templates and shop facts are up to date', () => {
+  for (const [name, text] of Object.entries(generated())) {
+    const onDisk = readFileSync(new URL(`../supabase/functions/_shared/${name}`, import.meta.url), 'utf8');
+    assert.equal(onDisk, text, `supabase/functions/_shared/${name} is stale: run  npm run sync:functions`);
+  }
 });
 
 console.log(`\n${passed} passed${process.exitCode ? ', some FAILED' : ''}`);

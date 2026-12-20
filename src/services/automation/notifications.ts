@@ -4,19 +4,21 @@
  * To go live, implement `send` in LineMessagingProvider / SmsProvider and call them from a SERVER
  * (Supabase Edge Function), never from the browser: the channel access token and SMS key are secrets.
  */
-import { SHOP } from '@/shared/config/shop';
+import { MAPS_DIRECTIONS_URL, SHOP } from '@/shared/config/shop';
 import type { Lang } from '@/shared/types';
 import { confirmationMessage, ownerAlertMessage, reminderMessage } from './messages';
 import type { MessageContext } from './messages';
+import { barberNewBookingEmail, cancellationEmail, customerConfirmationEmail } from './emailTemplates';
+import type { EmailBooking, EmailShop } from './emailTemplates';
 
-export type Channel = 'line' | 'sms';
+export type Channel = 'line' | 'sms' | 'email';
 
 export interface OutboundMessage {
   channel: Channel;
   /** LINE userId / group id, or a phone number for SMS */
   to: string;
   text: string;
-  kind: 'confirmation' | 'reminder-24h' | 'reminder-2h' | 'owner-alert';
+  kind: 'confirmation' | 'reminder-24h' | 'reminder-2h' | 'owner-alert' | 'email-customer' | 'email-barber' | 'email-cancelled';
   bookingCode: string;
 }
 
@@ -67,10 +69,62 @@ export class SmsProvider implements NotificationProvider {
   }
 }
 
+/** Demo only. Real booking emails are sent by the `booking-email` Edge Function (Resend), triggered by the database. */
+export class EmailLogProvider implements NotificationProvider {
+  readonly channel = 'email' as const;
+  async send(msg: OutboundMessage) {
+    logMessage(msg);
+  }
+}
+
 const providers: Record<Channel, NotificationProvider> = {
   line: new LineMessagingProvider(),
   sms: new SmsProvider(),
+  email: new EmailLogProvider(),
 };
+
+export const EMAIL_SHOP: EmailShop = {
+  name: SHOP.name, addressTh: SHOP.addressTh, addressEn: SHOP.addressEn, phoneDisplay: SHOP.phoneDisplay, phoneTel: SHOP.phoneTel,
+  lineHandle: SHOP.lineHandle, lineUrl: SHOP.lineUrl, mapsUrl: MAPS_DIRECTIONS_URL, lat: SHOP.lat, lng: SHOP.lng,
+};
+
+export function toEmailBooking(c: MessageContext): EmailBooking {
+  const b = c.booking;
+  return {
+    code: b.code, date: b.date, startMin: b.startMin, endMin: b.endMin,
+    serviceTh: c.service?.nameTh ?? b.serviceId, serviceEn: c.service?.nameEn ?? b.serviceId,
+    stationId: b.stationId, barberName: c.barber?.name ?? null, barberId: b.barberId, price: b.price, pricePlus: b.pricePlus,
+    customerName: b.customerName, phone: b.phone, email: b.email, note: b.note,
+  };
+}
+
+/**
+ * DEMO: log the emails the server would send (customer confirmation + the booking's barber).
+ * With Supabase connected this is not called: the database webhook → `booking-email` function sends them.
+ */
+export async function logBookingEmails(c: MessageContext, lang: Lang) {
+  const eb = toEmailBooking(c);
+  if (c.booking.email) {
+    const m = customerConfirmationEmail(eb, EMAIL_SHOP, lang);
+    await providers.email.send({ channel: 'email', to: c.booking.email, text: `${m.subject}\n\n${m.text}`, kind: 'email-customer', bookingCode: c.booking.code });
+  }
+  const m = barberNewBookingEmail(eb, EMAIL_SHOP, 'th');
+  const to = c.barber?.email?.trim() || `(${c.barber ? `barber ${c.barber.id}` : 'barber'}: no email set in Settings)`;
+  await providers.email.send({ channel: 'email', to, text: `${m.subject}\n\n${m.text}`, kind: 'email-barber', bookingCode: c.booking.code });
+}
+
+/** DEMO: log the cancellation emails (customer + barber). */
+export async function logCancellationEmails(c: MessageContext, lang: Lang) {
+  const eb = toEmailBooking(c);
+  if (c.booking.email) {
+    const m = cancellationEmail(eb, EMAIL_SHOP, lang, 'customer');
+    await providers.email.send({ channel: 'email', to: c.booking.email, text: `${m.subject}\n\n${m.text}`, kind: 'email-cancelled', bookingCode: c.booking.code });
+  }
+  if (c.barber?.email) {
+    const m = cancellationEmail(eb, EMAIL_SHOP, 'th', 'barber');
+    await providers.email.send({ channel: 'email', to: c.barber.email, text: `${m.subject}\n\n${m.text}`, kind: 'email-cancelled', bookingCode: c.booking.code });
+  }
+}
 
 /** Where the owner's new-booking alert goes. TODO: set the owner's LINE userId / group id. */
 const OWNER_LINE_ID = 'OWNER_LINE_USER_ID_TODO';

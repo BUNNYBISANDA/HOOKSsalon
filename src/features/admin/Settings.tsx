@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { readOutbox } from '@/services/automation/notifications';
 import type { LogEntry } from '@/services/automation/notifications';
+import { addStaff, listStaff, removeStaff } from '@/services/auth/staffAdmin';
+import type { StaffMember } from '@/services/auth/staffAdmin';
+import { IS_DEMO } from '@/services/supabase';
 import { repo } from '@/services/data';
 import { downloadText } from '@/shared/lib/download';
 import { useConfig } from '@/services/data/hooks';
@@ -9,7 +12,64 @@ import { useLang } from '@/shared/i18n/LangContext';
 import type { ShopConfig } from '@/shared/types';
 import { bookingsToCsv } from './csv';
 
-export function Settings() {
+function StaffAccounts() {
+  const { t, barberName } = useLang();
+  const cfg = useConfig();
+  const [list, setList] = useState<StaffMember[]>([]);
+  const [email, setEmail] = useState('');
+  const [role, setRole] = useState<'owner' | 'barber'>('barber');
+  const [barberId, setBarberId] = useState<number>(1);
+  const [err, setErr] = useState<string | null>(null);
+  const reload = () => listStaff().then(setList).catch(() => setList([]));
+  useEffect(() => { void reload(); }, []);
+
+  const add = async () => {
+    setErr(null);
+    try {
+      await addStaff(email, role, role === 'barber' ? barberId : null);
+      setEmail('');
+      await reload();
+    } catch (e) {
+      setErr(e instanceof Error && e.message.includes('no_such_user') ? t('setStaffErr') : t('authErrGeneric'));
+    }
+  };
+
+  return (
+    <section aria-labelledby="s-staff">
+      <h2 id="s-staff">{t('setStaff')}</h2>
+      <p className="muted small">{t('setStaffHelp')}</p>
+      <table className="table table--stack">
+        <thead><tr><th>{t('fEmail')}</th><th>{t('setStaffRole')}</th><th /></tr></thead>
+        <tbody>
+          {list.map((m) => (
+            <tr key={m.userId}>
+              <td>{m.email}</td>
+              <td>{m.role === 'owner' ? t('roleOwner') : `${t('roleBarber')}${m.barberId ? ` · ${barberName(cfg?.barbers.find((b) => b.id === m.barberId) ?? { id: m.barberId, name: '', stationId: 0 })}` : ''}`}</td>
+              <td><button type="button" className="btn btn--outline btn--sm" onClick={async () => { await removeStaff(m.userId); await reload(); }}>{t('setStaffRemove')}</button></td>
+            </tr>
+          ))}
+          <tr>
+            <td><input type="email" aria-label={t('fEmail')} value={email} onChange={(e) => setEmail(e.target.value)} /></td>
+            <td>
+              <select aria-label={t('setStaffRole')} value={role} onChange={(e) => setRole(e.target.value as 'owner' | 'barber')}>
+                <option value="barber">{t('roleBarber')}</option><option value="owner">{t('roleOwner')}</option>
+              </select>
+              {role === 'barber' && (
+                <select aria-label={t('setStaffBarber')} value={barberId} onChange={(e) => setBarberId(Number(e.target.value))}>
+                  {(cfg?.barbers ?? []).map((b) => <option key={b.id} value={b.id}>{barberName(b)}</option>)}
+                </select>
+              )}
+            </td>
+            <td><button type="button" className="btn btn--solid btn--sm" disabled={!email.includes('@')} onClick={add}>{t('add')}</button></td>
+          </tr>
+        </tbody>
+      </table>
+      {err && <p className="notice notice--error" role="alert">{err}</p>}
+    </section>
+  );
+}
+
+export function Settings({ isOwner = true }: { isOwner?: boolean }) {
   const { t, serviceName, barberName } = useLang();
   const stored = useConfig();
   const [cfg, setCfg] = useState<ShopConfig | null>(null);
@@ -29,6 +89,9 @@ export function Settings() {
 
   const setBarberName = (id: number, name: string) =>
     persist({ ...cfg, barbers: cfg.barbers.map((b) => (b.id === id ? { ...b, name } : b)) });
+
+  const setBarberEmail = (id: number, email: string) =>
+    persist({ ...cfg, barbers: cfg.barbers.map((b) => (b.id === id ? { ...b, email } : b)) });
 
   // Choosing a station that another barber holds swaps the two, so a chair never has two barbers.
   const setBarberStation = (id: number, stationId: number) => {
@@ -51,7 +114,7 @@ export function Settings() {
         <h2 id="s-barbers">{t('setBarbers')}{saved && <span className="saved" role="status">✓ {t('saved')}</span>}</h2>
         <p className="muted small">{t('setBarbersHelp')}</p>
         <table className="table table--stack">
-          <thead><tr><th>#</th><th>{t('setBarberName')}</th><th>{t('setBarberStation')}</th></tr></thead>
+          <thead><tr><th>#</th><th>{t('setBarberName')}</th><th>{t('setBarberStation')}</th><th>{t('setBarberEmail')}</th></tr></thead>
           <tbody>
             {cfg.barbers.map((b) => (
               <tr key={b.id}>
@@ -66,11 +129,17 @@ export function Settings() {
                     {STATION_IDS.map((s) => <option key={s} value={s}>{t('station', { n: s })}</option>)}
                   </select>
                 </td>
+                <td>
+                  <input type="email" inputMode="email" autoComplete="off" aria-label={`${t('setBarberEmail')} · ${barberName(b)}`} value={b.email ?? ''}
+                    maxLength={120} onChange={(e) => setBarberEmail(b.id, e.target.value)} />
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </section>
+
+      {!IS_DEMO && isOwner && <StaffAccounts />}
 
       <section aria-labelledby="s-services">
         <h2 id="s-services">{t('setServices')}</h2>
@@ -98,14 +167,14 @@ export function Settings() {
       <section aria-labelledby="s-data">
         <h2 id="s-data">{t('setData')}</h2>
         <div className="row-actions">
-          <button type="button" className="btn btn--outline" onClick={async () => { if (confirm(t('confirmSample'))) await repo.loadSample(); }}>{t('loadSample')}</button>
+          {IS_DEMO && <button type="button" className="btn btn--outline" onClick={async () => { if (confirm(t('confirmSample'))) await repo.loadSample(); }}>{t('loadSample')}</button>}
           <button type="button" className="btn btn--outline" onClick={async () => {
             const all = await repo.listAllBookings();
             downloadText('hook-menclub-bookings.csv', bookingsToCsv(all, cfg), 'text/csv;charset=utf-8');
           }}>{t('exportCsv')}</button>
-          <button type="button" className="btn btn--solid" onClick={async () => {
+          {IS_DEMO && <button type="button" className="btn btn--solid" onClick={async () => {
             if (confirm(t('confirmReset'))) { await repo.resetAll(); setCfg(await repo.getConfig()); }
-          }}>{t('resetData')}</button>
+          }}>{t('resetData')}</button>}
         </div>
       </section>
 

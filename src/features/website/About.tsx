@@ -8,7 +8,7 @@ import { SectionLink } from '@/app/router';
 import { IconArrow, IconClock, IconComb, IconRazor, IconScissors } from '@/shared/components/Icons';
 import { BarberPole } from './Decor';
 import { Reveal } from './Reveal';
-import { Stats } from './Highlights';
+import { Gallery } from './Gallery';
 
 export function About() {
   const { t } = useLang();
@@ -38,12 +38,14 @@ export function About() {
         </div>
       </section>
 
-      <section className="container photos" aria-label="Photos">
-        <Reveal as="figure" className="photo"><img src={outsideImg} alt={t('altOutside')} loading="lazy" /></Reveal>
-        <Reveal as="figure" delay={140} className="photo"><img src={interiorImg} alt={t('altInside')} loading="lazy" /></Reveal>
-      </section>
-
-      <Stats />
+      <Gallery
+        label="Photos"
+        photos={[
+          { src: outsideImg, alt: t('altOutside') },
+          { src: interiorImg, alt: t('altInside') },
+          // add more photos here: { src: someImg, alt: '...' }
+        ]}
+      />
 
       <section className="section" aria-labelledby="values-title">
         <div className="container">

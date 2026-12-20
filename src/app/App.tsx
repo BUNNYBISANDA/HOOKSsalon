@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { AdminApp } from '@/features/admin/AdminApp';
+import { AuthPage } from '@/features/auth';
 import { PublicSite } from '@/features/website/PublicSite';
-import { useRoute } from './router';
+import { getHashParam, useRoute } from './router';
 
 export function App() {
   const route = useRoute();
@@ -19,5 +20,7 @@ export function App() {
     if (!initial) window.scrollTo(0, 0);
   }, [route.page, section]);
 
-  return route.page === 'admin' ? <AdminApp /> : <PublicSite page={route.page} />;
+  if (route.page === 'admin') return <AdminApp />;
+  if (route.page === 'login') return <AuthPage next={getHashParam('next')} />;
+  return <PublicSite page={route.page} />;
 }

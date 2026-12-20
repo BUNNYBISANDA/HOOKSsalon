@@ -40,7 +40,8 @@ npm run dev                  # http://localhost:5173
 ### Routes
 
 - `#/` home: 3D walkthrough, then price menu, how it works, stats and visit info. Section links: `#/services`, `#/visit`.
-- `#/about`, `#/book` (preselect a service with `#/book?service=cut`).
+- `#/about`, `#/book` (preselect a service with `#/book?service=cut`). **Booking needs a signed-in customer**: signed-out visitors are sent to `#/login?next=…` and come back to the same booking.
+- `#/login` sign-in (Google or phone SMS code), `#/account` my bookings (cancel) and details.
 - `#/admin` staff dashboard. Load demo bookings via Settings → **Load sample data**.
 
 ## Project structure
@@ -107,13 +108,27 @@ supabase/                  schema.sql + Deno Edge Functions (server-only, never 
 - **Prices, durations, barber names, barber↔chair:** Admin → Settings (stored in the browser in the demo). Initial values: `src/services/data/defaults.ts`.
 - **Wording:** `src/shared/i18n/strings.ts` (TypeScript fails if a key is missing in either language).
 
+## Accounts, sign-in and booking emails
+
+- **Customers** sign in with **Google** or a **phone number (SMS code)**, then give a name, Thai phone and email once (`#/login`). The booking uses that profile; the customer gets a confirmation email (with a calendar file) and **the barber of the chosen chair gets a "new booking" email**. Cancelling from `#/account` emails both.
+- **Staff** (`#/admin`) sign in with Google or an email code and must be listed in `public.staff` (`owner` or `barber`). The owner adds staff in Admin → Settings → Staff accounts, and sets each barber's email in Settings → Barbers.
+- **Demo mode** (no Supabase env vars): accounts live in the browser, any phone/email accepts code `123456`, Google signs in a sample user, the staff PIN still applies, and the emails are shown in Admin → Settings → Notification log.
+
+### Going live (one-time setup)
+
+1. Create a Supabase project, run `supabase/schema.sql`, put `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` in `.env.local`.
+2. Auth → Providers: enable **Google** (Google Cloud OAuth client) and **Phone** (an SMS provider such as Twilio). Auth → URL Configuration: add your site URL (and `http://localhost:5173`) to the redirect allow-list. Google sign-in needs http(s), not a double-clicked `dist/index.html`.
+3. Create a [Resend](https://resend.com) account, verify the shop's domain, then `supabase secrets set RESEND_API_KEY=… RESEND_FROM="Hook Menclub <booking@yourdomain>" WEBHOOK_SECRET=<random> SHOP_NOTIFY_EMAIL=<optional owner bcc>` and `supabase functions deploy booking-email --no-verify-jwt`.
+4. Add the Database Webhook on `bookings` (INSERT + UPDATE) → `booking-email` with header `x-webhook-secret` (see the end of `schema.sql`).
+5. Sign in once on `#/admin`, then make yourself owner: `insert into public.staff (user_id, role) select id, 'owner' from auth.users where email = 'you@example.com';`
+6. After editing `src/services/automation/emailTemplates.ts` or `src/shared/config/shop.ts`, run `npm run sync:functions` (`npm test` fails if the function copies are stale).
+
 ## Supabase setup
 
 1. Create a project. Run `supabase/schema.sql` in the SQL editor.
 2. Add yourself as staff: sign up a user in Auth, then `insert into public.staff (user_id) values ('<auth uid>');`.
-3. `npm i @supabase/supabase-js`, create the client with the project URL and **anon** key, and in `src/services/data/index.ts` export `createSupabaseRepo(client)` instead of the local repo.
-4. Finish `src/services/data/supabaseRepo.ts`: public methods exist; staff methods (`listBookings`, `setStatus`, `saveConfig`, staff `createBooking`, realtime `subscribe`) are `not implemented` stubs. Replace the PIN gate in `src/features/admin/AdminApp.tsx` with `supabase.auth`.
-5. Security model: the public (anon) role has **no** table access to bookings/customers. It can only call `get_busy(date)` (no customer data) and `create_booking(...)` (validates hours, past, phone; picks the chair; the exclusion constraint is the final guard). Only allow-listed staff can read customer data.
+3. With the two env vars set, `src/services/data/index.ts` and `src/services/supabase.ts` switch the app to Supabase automatically (data, sign-in, staff dashboard).
+4. Security model: the public (anon) role has **no** table access to bookings/customers. It can only call `get_busy(date)` (no customer data). `create_booking(...)` requires a signed-in customer and takes name/phone/email from their profile (validates hours, past; picks the chair; the exclusion constraint is the final guard). Customers can read only their own profile/bookings; barber emails are staff-only; only the owner edits settings and staff.
 
 > `schema.sql` has **not been run against a real database** in this build. Run it on a scratch project first and test `create_booking` with two concurrent calls. Add rate limiting / CAPTCHA (e.g. Cloudflare Turnstile) in front of `create_booking` before going public.
 
@@ -138,6 +153,6 @@ Interfaces and templates are in `src/services/automation/`. In the demo, every m
 - **No photos** yet; no `og:image` / `og:url` (add when you have photos and a domain).
 - English address and English wording are translations; have the owner check them.
 - The confirmation text promises nothing about cancellation policy or payment.
-- Customer-facing confirmations by SMS/LINE are previews only; nothing is actually sent.
+- In demo mode nothing is actually sent (SMS/LINE/email are previews). Real emails need the Supabase + Resend setup above. **None of the Supabase code (schema, auth, repo, email function) has been run against a real project yet**; test on a scratch project first.
 - Staff PIN is a demo gate. The localStorage "database" is per browser: bookings made on a customer's phone are **not** visible to staff on another device until Supabase is connected.
 - Google rating (4.7 / 27) is a static number from the brief; update it by hand.

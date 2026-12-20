@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ADMIN_PIN, SHOW_PIN_HINT } from '@/shared/config/shop';
+import { AuthPage } from '@/features/auth';
+import { useAuth } from '@/services/auth';
 import { runReminderTick } from '@/services/automation/tick';
 import { useLang } from '@/shared/i18n/LangContext';
 import { Wordmark } from '@/shared/components/Wordmark';
@@ -34,9 +36,27 @@ function PinGate({ onOk }: { onOk: () => void }) {
   );
 }
 
+function NotStaff({ who }: { who: string }) {
+  const { t } = useLang();
+  const auth = useAuth();
+  return (
+    <div className="pin">
+      <Wordmark size="md" />
+      <h1>{t('adminTitle')}</h1>
+      <p className="notice" role="alert">{t('authNotStaff', { who })}</p>
+      <button type="button" className="btn btn--solid btn--block" onClick={() => void auth.backend.signOut()}>{t('authSignOut')}</button>
+      <p style={{ marginTop: 24 }}><a href="#/">{t('backToSite')}</a></p>
+    </div>
+  );
+}
+
 export function AdminApp() {
   const { t, lang, setLang } = useLang();
-  const [authed, setAuthed] = useState(() => sessionStorage.getItem(SESSION_KEY) === '1');
+  const auth = useAuth();
+  // Demo: the PIN gate. With Supabase: only signed-in users listed in public.staff get in.
+  const [pinOk, setPinOk] = useState(() => sessionStorage.getItem(SESSION_KEY) === '1');
+  const authed = auth.demo ? pinOk : auth.staffRole !== null;
+  const setAuthed = setPinOk;
   const [tab, setTab] = useState<'schedule' | 'settings'>('schedule');
 
   useEffect(() => { document.title = `${t('adminTitle')} · Hook Menclub`; }, [t]);
@@ -49,7 +69,12 @@ export function AdminApp() {
     return () => clearInterval(id);
   }, [authed]);
 
-  if (!authed) return <PinGate onOk={() => setAuthed(true)} />;
+  if (auth.demo) { if (!pinOk) return <PinGate onOk={() => setAuthed(true)} />; }
+  else {
+    if (auth.status === 'loading') return null;
+    if (!auth.user) return <AuthPage staff next="#/admin" onSignedIn={() => void auth.refresh()} />;
+    if (auth.staffRole === null) return <NotStaff who={auth.user.email ?? auth.user.phone ?? ''} />;
+  }
 
   return (
     <div className="admin">
@@ -65,10 +90,10 @@ export function AdminApp() {
             <button type="button" aria-pressed={lang === 'en'} onClick={() => setLang('en')}>EN</button>
           </div>
           <a className="btn btn--ghost btn--sm" href="#/">{t('backToSite')}</a>
-          <button type="button" className="btn btn--ghost btn--sm" onClick={() => { sessionStorage.removeItem(SESSION_KEY); setAuthed(false); }}>{t('lock')}</button>
+          <button type="button" className="btn btn--ghost btn--sm" onClick={() => { sessionStorage.removeItem(SESSION_KEY); setAuthed(false); if (!auth.demo) void auth.backend.signOut(); }}>{auth.demo ? t('lock') : t('authSignOut')}</button>
         </div>
       </header>
-      <main className="admin__wrap">{tab === 'schedule' ? <Schedule /> : <Settings />}</main>
+      <main className="admin__wrap">{tab === 'schedule' ? <Schedule /> : <Settings isOwner={auth.demo || auth.staffRole === 'owner'} />}</main>
     </div>
   );
 }

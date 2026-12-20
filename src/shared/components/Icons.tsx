@@ -42,3 +42,6 @@ export const IconCheck = (p: P) => (
 export const IconArrow = (p: P) => (
   <svg {...base} {...p}><path d="M5 12h14M13 6l6 6-6 6" /></svg>
 );
+export const IconUser = (p: P) => (
+  <svg {...base} {...p}><circle cx="12" cy="8.5" r="3.6" /><path d="M4.5 20c.9-3.6 3.9-5.5 7.5-5.5s6.6 1.9 7.5 5.5" /></svg>
+);

@@ -1,19 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { AsciiReveal } from 'ascii-reveal';
 import interiorImg from '@/assets/images/interior.webp';
 import outsideImg from '@/assets/images/outsideshop.webp';
 import { MAPS_DIRECTIONS_URL, SHOP } from '@/shared/config/shop';
 import { useLang } from '@/shared/i18n/LangContext';
-import type { StringKey } from '@/shared/i18n/strings';
-import { fmtPrice } from '@/shared/lib/format';
-import { useConfig } from '@/services/data/hooks';
 import { useNow } from '@/shared/lib/useNow';
 import { fmtTime } from '@/shared/lib/time';
 import { IconArrow, IconPin, IconStar } from '@/shared/components/Icons';
 import { Wordmark } from '@/shared/components/Wordmark';
-import { OVERLAYS, SCENES, TOOLS, fade, serviceFade } from './config/sceneTimeline';
-import type { Fade, ToolId } from './config/sceneTimeline';
+import { OVERLAYS, SCENES, fade } from './config/sceneTimeline';
+import type { Fade } from './config/sceneTimeline';
 import { jumpTo, onProgress } from './progress';
 
 /** Fades an overlay block in and out with scroll progress (no React re-renders). */
@@ -38,46 +35,6 @@ function Scene({ range, className, children, onFrame, label }: { range: Fade; cl
   return <div ref={ref} className={`xp-scene ${className}`} aria-label={label} role={label ? 'group' : undefined}>{children}</div>;
 }
 
-const TOOL_LABEL: Record<ToolId, StringKey> = { scissors: 'toolScissors', clippers: 'toolClippers', razor: 'toolRazor', comb: 'toolComb' };
-
-/** One card per tool; each fades on its own window so two services never overlap. */
-function ServiceCard({ index }: { index: number }) {
-  const { t, serviceName, serviceNote } = useLang();
-  const cfg = useConfig();
-  const tool = TOOLS[index];
-  const s = cfg?.services.find((x) => x.id === tool.serviceId);
-  const note = s ? serviceNote(s) : undefined;
-  const range = useMemo(() => serviceFade(tool.at), [tool.at]);
-  return (
-    <Scene range={range} className="xp-services" onFrame={lift}>
-      <div className="xp-service">
-        <p className="xp-eyebrow">{t('expTools')} · <span className="xp-mono">{String(index + 1).padStart(2, '0')} / {String(TOOLS.length).padStart(2, '0')}</span></p>
-        <p className="xp-tool">{t(TOOL_LABEL[tool.id])}</p>
-        {s ? (
-          <>
-            <h2 className="xp-service__name">{serviceName(s)}</h2>
-            {note && <p className="xp-service__note">{note}</p>}
-            <dl className="xp-service__meta">
-              <div><dt>฿</dt><dd>{fmtPrice(s.price, s.plus)}</dd></div>
-              <div><dt aria-label="duration">⏱</dt><dd>{t('durationApprox', { n: s.durationMin })}</dd></div>
-            </dl>
-            <div className="xp-actions">
-              <a className="btn btn--inverse btn--shine" href={`#/book?service=${encodeURIComponent(s.id)}`}>
-                {t('expBookService')} <IconArrow className="btn__icon" />
-              </a>
-              <a className="xp-link" href="#/book">{t('expAllServices')}</a>
-            </div>
-          </>
-        ) : (
-          <p className="xp-service__name">…</p>
-        )}
-        <ol className="xp-dots" aria-hidden="true">
-          {TOOLS.map((x, i) => <li key={x.id} className={i === index ? 'is-on' : ''} />)}
-        </ol>
-      </div>
-    </Scene>
-  );
-}
 
 const intro = (el: HTMLElement, f: number) => {
   // the headline drifts forward and dissolves into the street as the camera moves in
@@ -147,8 +104,7 @@ export function ExperienceOverlay() {
         <p className="xp-lead">{t('expNextLook')}</p>
       </Scene>
 
-      {/* 04 — services */}
-      {TOOLS.map((tool, i) => <ServiceCard key={tool.id} index={i} />)}
+      {/* 04 services: the price list is on the tablet in the 3D scene */}
 
       {/* 05 — the About content sits inside the mirror glass */}
       <Scene range={OVERLAYS.mirror} className="xp-mirror" onFrame={mirrorIn}>

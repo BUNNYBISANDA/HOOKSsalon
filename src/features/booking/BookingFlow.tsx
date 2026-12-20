@@ -1,14 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { SHOP } from '@/shared/config/shop';
-import { notifyBookingConfirmed, notifyOwnerNewBooking } from '@/services/automation/notifications';
+import { logBookingEmails, notifyBookingConfirmed, notifyOwnerNewBooking } from '@/services/automation/notifications';
+import { useAuth } from '@/services/auth';
 import { BookingError, repo } from '@/services/data';
 import { slotStarts, slotState } from '@/shared/lib/availability';
 import type { SlotState } from '@/shared/lib/availability';
 import { fmtPrice } from '@/shared/lib/format';
 import { useBusy, useConfig } from '@/services/data/hooks';
 import { useNow } from '@/shared/lib/useNow';
-import { isValidThaiPhone, normalizePhone } from '@/shared/lib/phone';
+import { formatPhone, normalizePhone } from '@/shared/lib/phone';
 import { fmtDateLong, fmtDayNum, fmtMonthShort, fmtTime, fmtWeekdayShort, nextDays } from '@/shared/lib/time';
 import { useLang } from '@/shared/i18n/LangContext';
 import { getHashParam } from '@/app/router';
@@ -34,11 +35,15 @@ const ERROR_KEY: Record<string, StringKey> = {
   SLOT_TAKEN: 'errTaken',
   PAST: 'errPast',
   AFTER_HOURS: 'errHours',
+  NOT_SIGNED_IN: 'errSignIn',
+  PROFILE_INCOMPLETE: 'errSignIn',
 };
 
 export function BookingFlow({ onBooked }: { onBooked: (b: Booking) => void }) {
   const { t, lang, serviceName, serviceNote, barberName } = useLang();
   const cfg = useConfig();
+  const auth = useAuth();
+  const me = auth.profile;
   const now = useNow();
   const days = useMemo(() => nextDays(now.date, SHOP.bookingWindowDays), [now.date]);
 
@@ -48,14 +53,9 @@ export function BookingFlow({ onBooked }: { onBooked: (b: Booking) => void }) {
   const [stationId, setStationId] = useState<number | null>(null);
   const [date, setDate] = useState<string | null>(null);
   const [time, setTime] = useState<number | null>(null);
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
   const [note, setNote] = useState('');
-  const [attempted, setAttempted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const nameRef = useRef<HTMLInputElement>(null);
-  const phoneRef = useRef<HTMLInputElement>(null);
 
   const busy = useBusy(date ?? days[0]);
   const service: Service | undefined = cfg?.services.find((s) => s.id === serviceId);
@@ -80,8 +80,6 @@ export function BookingFlow({ onBooked }: { onBooked: (b: Booking) => void }) {
 
   const step4 = step3 && time !== null;
   const anyOpen = [...states.values()].some((s) => s === 'ok');
-  const nameErr = attempted && name.trim().length === 0;
-  const phoneErr = attempted && !isValidThaiPhone(phone);
 
   const chairText = (id: number | null) => {
     if (id === null) return t('modeAny');
@@ -92,10 +90,8 @@ export function BookingFlow({ onBooked }: { onBooked: (b: Booking) => void }) {
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (submitting || !cfg || !service || !date || time === null) return;
-    setAttempted(true);
     setError(null);
-    if (name.trim().length === 0) return nameRef.current?.focus();
-    if (!isValidThaiPhone(phone)) return phoneRef.current?.focus();
+    if (!me || !auth.user) return void (window.location.hash = '#/login?next=%2Fbook');
     setSubmitting(true);
     try {
       // The data layer re-checks everything atomically; this is the "re-check at confirmation time".
@@ -104,24 +100,27 @@ export function BookingFlow({ onBooked }: { onBooked: (b: Booking) => void }) {
         date,
         startMin: time,
         stationId: targetStation,
-        customerName: name,
-        phone,
+        customerName: me.name,
+        phone: me.phone,
+        email: me.email,
+        userId: auth.user.id,
         note,
         source: 'web',
       });
       const ctx = {
-        booking,
+        booking: { ...booking, email: me.email, userId: auth.user.id },
         service,
         barber: cfg.barbers.find((b) => b.id === booking.barberId),
       };
       void notifyBookingConfirmed(ctx, lang);
       void notifyOwnerNewBooking(ctx);
-      onBooked(booking);
+      // Demo: show the emails in the log. With Supabase the database webhook sends the real ones.
+      if (auth.demo) void logBookingEmails(ctx, lang);
+      onBooked(ctx.booking);
     } catch (err) {
       if (err instanceof BookingError) {
         setError(t(ERROR_KEY[err.code] ?? 'errGeneric'));
         if (err.code === 'SLOT_TAKEN' || err.code === 'PAST') setTime(null);
-        if (err.code === 'INVALID_PHONE') setAttempted(true);
       } else {
         setError(t('errGeneric'));
       }
@@ -252,19 +251,16 @@ export function BookingFlow({ onBooked }: { onBooked: (b: Booking) => void }) {
       </Step>
 
       <Step n={5} title={t('step5')} locked={!step4}>
-        <div className="field">
-          <label htmlFor="f-name">{t('fName')}</label>
-          <input id="f-name" ref={nameRef} name="name" autoComplete="name" value={name} maxLength={80}
-            onChange={(e) => setName(e.target.value)} aria-invalid={nameErr} aria-describedby={nameErr ? 'f-name-err' : undefined} />
-          {nameErr && <p className="field__err" id="f-name-err" role="alert">{t('errName')}</p>}
-        </div>
-        <div className="field">
-          <label htmlFor="f-phone">{t('fPhone')}</label>
-          <input id="f-phone" ref={phoneRef} name="tel" type="tel" inputMode="tel" autoComplete="tel" placeholder="099 059 2205"
-            value={phone} onChange={(e) => setPhone(e.target.value)} aria-invalid={phoneErr}
-            aria-describedby={phoneErr ? 'f-phone-err' : undefined} />
-          {phoneErr && <p className="field__err" id="f-phone-err" role="alert">{t('errPhone')}</p>}
-        </div>
+        {me && (
+          <div className="booking-as">
+            <span className="booking-as__who">
+              <small>{t('bookAs')}</small>
+              <strong>{me.name}</strong>
+              <small>{formatPhone(me.phone)} · {me.email}</small>
+            </span>
+            <a className="btn btn--outline btn--sm" href="#/account">{t('bookAsEdit')}</a>
+          </div>
+        )}
         <div className="field">
           <label htmlFor="f-note">{t('fNote')}</label>
           <textarea id="f-note" rows={2} maxLength={200} placeholder={t('fNotePh')} value={note} onChange={(e) => setNote(e.target.value)} />
@@ -279,7 +275,7 @@ export function BookingFlow({ onBooked }: { onBooked: (b: Booking) => void }) {
             <div><dt>{t('sTime')}</dt><dd>{fmtTime(time)}–{fmtTime(time + service.durationMin)}</dd></div>
             <div><dt>{t('sChair')}</dt><dd>{chairText(targetStation)}</dd></div>
             <div><dt>{t('sPrice')}</dt><dd>฿{fmtPrice(service.price, service.plus)}</dd></div>
-            {normalizePhone(phone) && <div><dt>{t('sPhone')}</dt><dd>{phone}</dd></div>}
+            {me && normalizePhone(me.phone) && <div><dt>{t('sPhone')}</dt><dd>{formatPhone(me.phone)}</dd></div>}
           </dl>
         )}
         <p className="muted small">{t('confirmHint')}</p>

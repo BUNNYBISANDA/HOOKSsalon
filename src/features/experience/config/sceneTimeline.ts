@@ -4,7 +4,7 @@
 export type Fade = readonly [number, number, number, number];
 
 /** Scroll length of the walkthrough, in viewport heights. */
-export const TRACK_VH = { desktop: 1150, mobile: 1300 };
+export const TRACK_VH = { desktop: 760, mobile: 900 };
 
 /** Entrance door swings outward around its left hinge — fully open before the camera reaches it. */
 export const DOOR = { start: 0.13, end: 0.215, angle: -1.75 };
@@ -18,25 +18,9 @@ export const LIGHT_BLEND = { start: 0.19, end: 0.265 };
 /** Mirror brightens into a frame for the HTML content. */
 export const MIRROR_GLOW = { start: 0.745, end: 0.785 };
 
-export type ToolId = 'scissors' | 'clippers' | 'razor' | 'comb';
-
-/**
- * Service tools. `serviceId` must be an id from the shop's service data (data/defaults.ts).
- * `at` is the centre of the tool's presentation: the camera holds there for ±TOOL_HOLD/2.
- */
-export const TOOLS: { id: ToolId; serviceId: string; at: number; z: number }[] = [
-  { id: 'scissors', serviceId: 'cut', at: 0.48, z: -6.45 },
-  { id: 'clippers', serviceId: 'hair-tattoo', at: 0.55, z: -6.95 },
-  { id: 'razor', serviceId: 'cut-shave', at: 0.62, z: -7.45 },
-  { id: 'comb', serviceId: 'wash-set', at: 0.69, z: -7.95 },
-];
-/** Camera rests on each tool for this much progress (approach → presentation → departure). */
-export const TOOL_HOLD = 0.032;
-/** Tool animation strength ramps over this distance from the tool's centre. */
-export const TOOL_FOCUS_RADIUS = 0.034;
-/** Service copy: fully readable for ±READ, gone by ±GONE (next card starts after this one ends). */
-export const SERVICE_TEXT = { read: 0.019, gone: 0.031 };
-export const serviceFade = (at: number): Fade => [at - SERVICE_TEXT.gone, at - SERVICE_TEXT.read, at + SERVICE_TEXT.read, at + SERVICE_TEXT.gone];
+/** Digital price-list screen standing in the aisle: x, z of its base; the camera rests on it at `at` for `hold`. */
+export const TABLET_POS: [number, number] = [1.25, -7.2];
+export const TABLET = { at: 0.62, hold: 0.04 };
 
 export const OVERLAYS: Record<'intro' | 'hint' | 'takeSeat' | 'mirror' | 'reception' | 'final', Fade> = {
   intro: [-1, -1, 0.045, 0.11],
@@ -51,13 +35,13 @@ export const OVERLAYS: Record<'intro' | 'hint' | 'takeSeat' | 'mirror' | 'recept
 export const SCENES = [
   { at: 0, key: 'expS1' },
   { at: 0.3, key: 'expS3' },
-  { at: 0.48, key: 'expS4' },
+  { at: 0.56, key: 'expS4' },
   { at: 0.8, key: 'expS5' },
   { at: 0.915, key: 'expS6' },
   { at: 1, key: 'expS7' },
 ] as const;
 
-export const SECTION_PROGRESS: Record<string, number> = { services: 0.48, visit: 1 };
+export const SECTION_PROGRESS: Record<string, number> = { services: 0.62, visit: 1 };
 
 // ---- helpers ---------------------------------------------------------------
 export const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);

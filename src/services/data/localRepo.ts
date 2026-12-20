@@ -114,6 +114,8 @@ export function createLocalRepo(): Repo {
         pricePlus: svc.plus,
         customerName: name || 'Walk-in',
         phone,
+        ...(input.email ? { email: input.email.trim() } : {}),
+        ...(input.userId ? { userId: input.userId } : {}),
         note: (input.note ?? '').trim().slice(0, 200),
         status: 'confirmed',
         source: input.source,
@@ -166,6 +168,23 @@ export function createLocalRepo(): Repo {
         visits: mine.filter((b) => b.status === 'done').length,
         noShows: mine.filter((b) => b.status === 'no-show').length,
       };
+    },
+
+    async listMyBookings(userId) {
+      return bookings()
+        .filter((b) => b.userId === userId)
+        .sort((a, b) => (b.date + String(b.startMin).padStart(4, '0')).localeCompare(a.date + String(a.startMin).padStart(4, '0')));
+    },
+
+    async cancelMyBooking(userId, bookingId) {
+      const list = bookings();
+      const i = list.findIndex((b) => b.id === bookingId && b.userId === userId);
+      if (i < 0) throw new BookingError('NOT_FOUND');
+      if (list[i].status !== 'confirmed' || isPastSlot(list[i].date, list[i].startMin, bangkokNow())) throw new BookingError('TOO_LATE');
+      list[i] = { ...list[i], status: 'cancelled' };
+      saveBookings(list);
+      emit();
+      return list[i];
     },
 
     async loadSample() {

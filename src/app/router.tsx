@@ -5,10 +5,12 @@ export type Route =
   | { page: 'home'; section: string | null }
   | { page: 'about' }
   | { page: 'book' }
+  | { page: 'account' }
+  | { page: 'login' }
   | { page: 'admin' };
 
-/** Pages rendered by the public website (everything except the staff admin). */
-export type PublicPage = Exclude<Route['page'], 'admin'>;
+/** Pages rendered by the public website (everything except the staff admin and the full-screen sign-in). */
+export type PublicPage = Exclude<Route['page'], 'admin' | 'login'>;
 
 export function parseHash(hash: string): Route {
   const path = hash.replace(/^#\/?/, '');
@@ -16,6 +18,8 @@ export function parseHash(hash: string): Route {
   const section = path.split(/[/?]/)[0];
   if (section === 'about') return { page: 'about' };
   if (section === 'book') return { page: 'book' };
+  if (section === 'account') return { page: 'account' };
+  if (section === 'login') return { page: 'login' };
   if (section === 'classic') {
     // the old classic page is now the home page; keep its links working
     const sub = path.split(/[/?]/)[1] ?? '';
@@ -43,6 +47,22 @@ export function scrollToSection(id: string) {
 export function getHashParam(name: string): string | null {
   const q = window.location.hash.split('?')[1];
   return q ? new URLSearchParams(q).get(name) : null;
+}
+
+/**
+ * Where to go after signing in. Only same-page hash routes are allowed (no open redirects),
+ * and never back to the sign-in page itself.
+ */
+export function safeNext(next: string | null | undefined, fallback = '#/'): string {
+  if (!next) return fallback;
+  const path = next.replace(/^#/, '');
+  if (!/^\/[A-Za-z0-9_\-/?=&.%]*$/.test(path) || path.startsWith('//') || /^\/login\b/.test(path)) return fallback;
+  return `#${path}`;
+}
+
+/** `#/login?next=…` that brings the visitor back to `returnTo` (a hash such as `#/book?service=cut`). */
+export function loginHash(returnTo: string): string {
+  return `#/login?next=${encodeURIComponent(returnTo.replace(/^#/, ''))}`;
 }
 
 /** `#/book` and `#/about` are pages; `#/services` and `#/visit` scroll to a section on the home page. */
