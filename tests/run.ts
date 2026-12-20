@@ -197,7 +197,7 @@ for (const portrait of [false, true]) {
 
 await test('walkthrough: overlays appear in story order without overlapping', () => {
   const o = TL.OVERLAYS;
-  const order = [o.intro, o.takeSeat, o.mirror, o.reception, o.final];
+  const order = [o.intro, o.services, o.final];
   for (let i = 1; i < order.length; i++) assert.ok(order[i][0] >= order[i - 1][3] - 1e-9, `overlay ${i} starts before ${i - 1} ends`);
 });
 

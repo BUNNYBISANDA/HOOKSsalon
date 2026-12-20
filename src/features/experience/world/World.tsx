@@ -11,7 +11,8 @@ import { Dust } from './Dust';
 import { EntranceDoor } from './EntranceDoor';
 import { Exterior } from './Exterior';
 import { Interior, STATIONS } from './Interior';
-import { createKit, KitContext } from './kit';
+import { createKit, KitContext, useKit } from './kit';
+import { env } from '../environment/envStore';
 import { Lighting } from './Lighting';
 import { NoShadows } from './parts';
 import { FeatureMirror, Reception } from './Reception';
@@ -26,6 +27,17 @@ function HeroChair() {
     if (ref.current) ref.current.rotation.y = THREE.MathUtils.lerp(HERO_CHAIR.from, HERO_CHAIR.to, t);
   });
   return <BarberChair ref={ref} position={[3.3, 0, STATIONS[0]]} rotationY={HERO_CHAIR.from} />;
+}
+
+/** The fascia neon is off while the sun is up and fades in gradually through dusk (and back out through dawn); the wall neon is indoors, always on. */
+function NeonGlow() {
+  const { mats } = useKit();
+  useFrame(() => {
+    const night = 1 - THREE.MathUtils.smoothstep(env.sunElevation, -5, 10); // 0 sun well up, 1 after dusk
+    mats.neonSign.opacity = 0.8 * night;
+    mats.neonSign.visible = night > 0.003;
+  });
+  return null;
 }
 
 /** Signals readiness after the first frames, and trims pixel ratio if the device struggles. */
@@ -72,6 +84,7 @@ function World({ mobile, maxDpr, onReady }: { mobile: boolean; maxDpr: number; o
       <CameraRig />
       <EnvironmentController mobile={mobile} />
       <Lighting mobile={mobile} />
+      <NeonGlow />
       <Exterior />
       <EntranceDoor />
       <Interior />

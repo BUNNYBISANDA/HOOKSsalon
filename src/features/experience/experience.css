@@ -202,3 +202,20 @@ html[data-xp-tone="dark"] .xp-hint__line { background: rgba(255,255,255,.3); }
 html[data-xp-tone="dark"] .xp-hint__line::after { background: #f5f5f3; }
 @media (max-width: 760px) { html[data-xp-tone="dark"] .xp-intro__inner { background: rgba(14,14,16,.72); } }
 .xp-intro, .xp-facts, .xp-hint { transition: color .8s ease; }
+
+/* 03 service picker beside the price screen */
+.xp-pick { left: max(20px, calc((100% - 1180px) / 2)); top: 50%; transform: translateY(-50%); width: min(380px, 100% - 40px); }
+.xp-pick__card { padding: 22px 22px 20px; background: rgba(10,10,10,.62); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,.14); }
+.xp-pick__list { margin: 14px 0 18px; max-height: min(46vh, 420px); overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid rgba(255,255,255,.16); }
+.xp-pick__list label { display: flex; align-items: baseline; gap: 10px; padding: 10px 4px; min-height: 44px; border-bottom: 1px solid rgba(255,255,255,.1); cursor: pointer; font-size: .95rem; }
+.xp-pick__list label.is-on { background: rgba(255,255,255,.1); }
+.xp-pick__list input { accent-color: #fff; margin: 0; align-self: center; }
+.xp-pick__name { flex: 1; min-width: 0; }
+.xp-pick__price { font-weight: 800; font-variant-numeric: tabular-nums; }
+.xp-pick__book { width: 100%; justify-content: center; }
+@media (max-width: 760px) {
+  .xp-pick { top: auto; bottom: 78px; transform: none; }
+  .xp-pick__card { padding: 14px 14px 12px; }
+  .xp-pick__list { max-height: 26vh; margin: 8px 0 10px; }
+  .xp-pick__list label { padding: 6px 4px; font-size: .85rem; }
+}

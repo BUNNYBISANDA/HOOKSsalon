@@ -220,7 +220,7 @@ export function createKit(opts: { mobile: boolean }) {
   // ---------- text textures (signage, screens) ----------
   const signTex = textTex(2048, 120, (g, w, h) => {
     g.fillStyle = '#0b0b0b'; g.fillRect(0, 0, w, h);
-    drawLogo(g, 1560, h / 2, 300, '#ffffff');
+    drawLogo(g, w / 2, h / 2, 300, '#ffffff');
   });
   const lightboxTex = textTex(256, 256, (g, w, h) => {
     g.fillStyle = '#0b0b0b'; g.fillRect(0, 0, w, h);
@@ -251,13 +251,32 @@ export function createKit(opts: { mobile: boolean }) {
       g.fillRect(x, y, 76, 34);
     }
   });
-  const wallMarkTex = textTex(1024, 256, (g, w) => {
-    g.clearRect(0, 0, w, 256);
-    g.fillStyle = '#f2f2f2'; g.textAlign = 'center';
-    g.font = `900 170px ${DISPLAY}`; g.letterSpacing = '-7px';
-    g.fillText('HOOK', w / 2, 170);
-    g.font = `600 34px ${DISPLAY}`; g.letterSpacing = '24px';
-    g.fillText('MENCLUB', w / 2 + 12, 226);
+  // ---------- neon ----------
+  // White tube core with a cool halo, drawn on transparent canvases and added on top of the wall.
+  const NEON_GLOW = '#9fd2ff';
+  const NEON_TUBE = '#dbe9f5';
+  const neonPass = (g: CanvasRenderingContext2D, drawCore: (color: string) => void) => {
+    g.save();
+    for (const blur of [40, 20, 9]) { g.shadowColor = NEON_GLOW; g.shadowBlur = blur; drawCore(NEON_GLOW); }
+    g.restore();
+    g.save(); g.shadowColor = '#ffffff'; g.shadowBlur = 3; drawCore(NEON_TUBE); g.restore();
+  };
+  /** Neon HOOK logo for the fascia: same pixel scale as the sign strip, on a taller canvas so the halo can spill. */
+  const neonSignTex = textTex(2048, 360, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    neonPass(g, (color) => drawLogo(g, w / 2, h / 2, 300, color));
+  });
+  /** Neon wordmark on the back wall behind reception. */
+  const wallMarkTex = textTex(1024, 256, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    g.textAlign = 'center';
+    neonPass(g, (color) => {
+      g.fillStyle = color;
+      g.font = `900 140px ${DISPLAY}`; g.letterSpacing = '-6px';
+      g.fillText('HOOK', w / 2, 140);
+      g.font = `600 30px ${DISPLAY}`; g.letterSpacing = '22px';
+      g.fillText('MENCLUB', w / 2 + 11, 196);
+    });
   });
   const numberTex = [1, 2, 3, 4].map((n) => textTex(128, 128, (g, w) => {
     g.clearRect(0, 0, w, 128);
@@ -314,7 +333,8 @@ export function createKit(opts: { mobile: boolean }) {
     hours: std({ map: hoursTex, roughness: 0.2, metalness: 0.3 }),
     tv: std({ map: tvTex, emissive: new THREE.Color('#ffffff'), emissiveMap: tvTex, emissiveIntensity: 0.75 }),
     tablet: std({ map: tabletTex, emissive: new THREE.Color('#ffffff'), emissiveMap: tabletTex, emissiveIntensity: 0.9 }),
-    wallMark: std({ map: wallMarkTex, transparent: true, roughness: 0.6 }),
+    wallMark: keep(new THREE.MeshBasicMaterial({ map: wallMarkTex, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })),
+    neonSign: keep(new THREE.MeshBasicMaterial({ map: neonSignTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, opacity: 0.45 })),
     numbers: numberTex.map((t) => std({ map: t, transparent: true, roughness: 0.8 })),
     shadow: keep(new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, opacity: 0.7, color: '#000000', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
   };

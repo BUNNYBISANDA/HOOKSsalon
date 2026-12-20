@@ -82,6 +82,7 @@ export function Exterior() {
       <Instances geometry={geo.box} material={mats.blackSatin} items={SLATS} />
       <Box size={[10.6, 0.62, 0.1]} mat={mats.blackMatte} position={[0, 3.72, 2.3]} />
       <mesh geometry={geo.plane} material={mats.sign} position={[0, 3.72, 2.358]} scale={[10.6, 0.62, 1]} />
+      <mesh geometry={geo.plane} material={mats.neonSign} position={[0, 3.72, 2.366]} scale={[10.6, 1.865, 1]} renderOrder={2} />
 
       <BarberPole />
 

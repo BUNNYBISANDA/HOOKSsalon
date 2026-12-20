@@ -35,6 +35,7 @@ export function worstSpeedJump(pts: THREE.Vector3[]) {
 type Box = { name: string; x: [number, number]; z: [number, number]; yMax: number; yMin?: number };
 const STATIONS = [-3.2, -6.4, -9.6, -12.8];
 const BOXES: Box[] = [
+  { name: 'price screen', x: [1.6, 2.5], z: [-5.0, -4.2], yMax: 1.9 },
   { name: 'tool plinth + tools', x: [0.94, 1.56], z: [-8.33, -6.07], yMax: 1.45 },
   { name: 'reception counter', x: [-3.32, -2.48], z: [-13.36, -10.84], yMax: 1.3 },
   { name: 'waiting bench', x: [-5, -4.3], z: [-6.3, -4.3], yMax: 1.1 },
