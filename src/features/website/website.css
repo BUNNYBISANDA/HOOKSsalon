@@ -300,8 +300,10 @@ html[lang] .site-header .lang-toggle button { letter-spacing: -0.015em; }
 .site-header .hdr-account-panel svg { width: 18px; height: 18px; stroke-width: 2.25; }
 .site-header .avatar { display: grid; place-items: center; border-radius: 50%; background: #333; color: #fff; transition: none; flex: none; width: 32px; height: 32px; font-size: 14px; font-weight: 700; }
 .site-header .avatar svg { width: 18px; height: 18px; }
+.site-header .avatar__initial { line-height: 1; text-box: trim-both cap alphabetic; transform: translateY(-.15px); }
 .hdr-account__name { overflow: hidden; text-overflow: ellipsis; }
 .site-header__desktop-tools .avatar { width: 40px; height: 40px; font-size: 15px; }
+.site-header__desktop-tools .avatar__initial { transform: translateY(-.65px); }
 .site-header .hdr-account__chevron { width: 14px; height: 14px; flex: none; }
 .hdr-account[aria-expanded=true] .hdr-account__chevron { transform: rotate(180deg); }
 @media (min-width: 900px) and (max-width: 1000px) {
