@@ -14,6 +14,7 @@ let restoredThisLoad = false;
 const ExperienceCanvas = lazy(() => import('./world/World'));
 /** Dev-only inspector; the import is dropped from production builds. */
 const DevPanel = import.meta.env.DEV ? lazy(() => import('./DevPanel')) : null;
+const EnvironmentPanel = import.meta.env.DEV ? lazy(() => import('./environment/EnvironmentPanel')) : null;
 
 class GLBoundary extends Component<{ children: ReactNode; onError: () => void }, { failed: boolean }> {
   state = { failed: false };
@@ -137,6 +138,7 @@ export function BarberExperience({ section, onFail, onInView }: { section: strin
         </div>
         <LoadingScreen done={ready} />
         {DevPanel && <Suspense fallback={null}><DevPanel /></Suspense>}
+        {EnvironmentPanel && <Suspense fallback={null}><EnvironmentPanel /></Suspense>}
       </div>
     </section>
   );

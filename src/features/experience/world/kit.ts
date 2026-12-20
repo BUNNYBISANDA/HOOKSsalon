@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react';
 import * as THREE from 'three';
 import { SHOP } from '@/shared/config/shop';
 import { fmtTime } from '@/shared/lib/time';
+import { envUniforms } from '../environment/envStore';
 import logoUrl from '../../../../HOOK-MENCLUB.svg';
 
 /**
@@ -27,6 +28,58 @@ function speckle(g: CanvasRenderingContext2D, w: number, h: number, n: number, a
   }
 }
 const DISPLAY = '"Inter Variable", "Arial Black", Arial, sans-serif';
+
+
+/** Wet-ground response: darker, glossier, with irregular puddles. Driven by the shared uWet uniform. */
+function makeWettable(m: THREE.MeshStandardMaterial) {
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uWet = envUniforms.uWet;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vWPos; uniform float uWet;
+float wh(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float wn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(wh(i), wh(i + vec2(1, 0)), f.x), mix(wh(i + vec2(0, 1)), wh(i + vec2(1, 1)), f.x), f.y); }`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+{
+  float pn = wn(vWPos.xz * 0.23) * 0.55 + wn(vWPos.xz * 0.71 + 5.0) * 0.3 + wn(vWPos.xz * 2.3) * 0.15;
+  float damp = smoothstep(0.65 - uWet * 0.6, 0.78 - uWet * 0.5, pn) * smoothstep(0.0, 0.25, uWet);
+  float pud = smoothstep(0.58, 0.7, pn) * smoothstep(0.35, 1.0, uWet);
+  roughnessFactor = mix(roughnessFactor, 0.3, damp);
+  roughnessFactor = mix(roughnessFactor, 0.035, pud);
+  diffuseColor.rgb *= mix(1.0, 0.72, damp) * mix(1.0, 0.8, pud);
+}`);
+  };
+  m.customProgramCacheKey = () => 'wettable';
+  return m;
+}
+
+/** Foliage that sways in the wind, bending more toward the tips. Shares uTime / uWind with the environment. */
+function makeSwaying(m: THREE.MeshStandardMaterial) {
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = envUniforms.uTime;
+    sh.uniforms.uWind = envUniforms.uWind;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uTime; uniform float uWind;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+{
+  float bend = max(position.y, 0.0); bend *= bend;
+  #ifdef USE_INSTANCING
+  float ph = instanceMatrix[3].x * 3.1 + instanceMatrix[3].z * 5.7;
+  #else
+  float ph = 0.0;
+  #endif
+  float amp = 0.035 + uWind * 0.17;
+  transformed.x += sin(uTime * 1.7 + ph) * bend * amp;
+  transformed.z += cos(uTime * 1.3 + ph * 1.3) * bend * amp * 0.6;
+}`);
+  };
+  m.customProgramCacheKey = () => 'swaying';
+  return m;
+}
 
 type Draw = (g: CanvasRenderingContext2D, w: number, h: number) => void;
 
@@ -236,8 +289,8 @@ export function createKit(opts: { mobile: boolean }) {
     wall: std({ color: '#d4d1cc', roughness: 0.93 }),
     ceiling: std({ color: '#a6a5a2', roughness: 0.96 }),
     floor: std({ map: floorTex, roughness: 0.42, metalness: 0.02 }),
-    pavement: std({ map: pavementTex, roughness: 0.92 }),
-    asphalt: std({ map: asphaltTex, roughness: 0.97 }),
+    pavement: makeWettable(std({ map: pavementTex, roughness: 0.92 })),
+    asphalt: makeWettable(std({ map: asphaltTex, roughness: 0.97 })),
     kerb: std({ color: '#b8b6b1', roughness: 0.85 }),
     concrete: std({ color: '#9f9d99', roughness: 0.9 }),
     concreteDark: std({ color: '#6e6d6a', roughness: 0.92 }),
@@ -248,6 +301,7 @@ export function createKit(opts: { mobile: boolean }) {
     stone: std({ color: '#c3c0ba', roughness: 0.62 }),
     white: std({ color: '#f2f2f2', roughness: 0.45 }),
     plant: std({ color: '#44503f', roughness: 0.75 }),
+    plantSway: makeSwaying(std({ color: '#44503f', roughness: 0.75 })),
     terracotta: std({ color: '#8d6f60', roughness: 0.92 }),
     soil: std({ color: '#2a2420', roughness: 1 }),
     bulb: std({ color: '#ffffff', emissive: new THREE.Color('#fff3df'), emissiveIntensity: 3, toneMapped: false }),

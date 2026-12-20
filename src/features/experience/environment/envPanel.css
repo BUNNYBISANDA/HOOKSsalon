@@ -1,0 +1,14 @@
+/* Development-only environment preview panel (Shift+E). Not part of production builds. */
+.envp-open { position: fixed; left: 12px; bottom: 12px; z-index: 90; font: 700 11px/1 system-ui, sans-serif; letter-spacing: .1em; padding: 8px 10px; background: #111; color: #fff; border: 1px solid #444; border-radius: 4px; cursor: pointer; opacity: .55; }
+.envp-open:hover { opacity: 1; }
+.envp { position: fixed; left: 12px; bottom: 12px; z-index: 90; width: 300px; max-height: calc(100vh - 24px); overflow: auto; padding: 12px; background: rgba(12,12,14,.94); color: #eee; font: 12px/1.35 system-ui, sans-serif; border: 1px solid #444; border-radius: 6px; }
+.envp header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.envp button, .envp select { font: inherit; color: #eee; background: #26262a; border: 1px solid #555; border-radius: 3px; padding: 3px 7px; cursor: pointer; }
+.envp-status { margin: 0 0 8px; color: #9aa; font-size: 11px; }
+.envp-presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 8px; }
+.envp-presets button.on { background: #fff; color: #000; }
+.envp-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; margin: 6px 0; }
+.envp-row span { grid-column: 1 / -1; }
+.envp-row em { color: #8bc; font-style: normal; }
+.envp-row input[type=range] { width: 100%; }
+.envp-reset { width: 100%; margin-top: 8px; background: #fff !important; color: #000 !important; font-weight: 700; }

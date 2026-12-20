@@ -336,4 +336,117 @@ await test('Edge Function copies of the email templates and shop facts are up to
   }
 });
 
+// ---- Environment system: solar maths, weather parsing, preset selection, fallback ----
+const SOL = await import('@/features/experience/environment/solarPosition');
+const W = await import('@/features/experience/environment/weatherService');
+const P = await import('@/features/experience/environment/environmentPresets');
+const M = await import('@/features/experience/environment/environmentModel');
+const ENV = await import('@/features/experience/environment/envStore');
+const { SHOP } = await import('@/shared/config/shop');
+
+await test('solar position for Bang Khae: Dec 20 sunrise ~06:35 and sunset ~17:50 Bangkok time, noon sun ~53° high', () => {
+  const t = SOL.sunTimes(new Date('2026-12-20T05:00:00Z'), SHOP.lat, SHOP.lng);
+  const rise = SOL.bangkokMinutes(t.sunrise), set = SOL.bangkokMinutes(t.sunset);
+  assert.ok(Math.abs(rise - (6 * 60 + 35)) < 8, `sunrise ${rise}`);
+  assert.ok(Math.abs(set - (17 * 60 + 50)) < 8, `sunset ${set}`);
+  const noon = SOL.solarPosition(t.noon, SHOP.lat, SHOP.lng);
+  assert.ok(noon.elevation > 51 && noon.elevation < 55, `noon elevation ${noon.elevation}`);
+  assert.ok(noon.azimuth > 170 && noon.azimuth < 190, `noon azimuth ${noon.azimuth}`); // due south in December
+  assert.ok(SOL.solarPosition(new Date('2026-12-20T17:00:00Z'), SHOP.lat, SHOP.lng).elevation < -15); // midnight Bangkok
+});
+
+await test('Bangkok clock is independent of the visitor timezone', () => {
+  const d = new Date('2026-12-20T11:30:00Z'); // 18:30 in Bangkok
+  assert.equal(Math.round(SOL.bangkokMinutes(d)), 18 * 60 + 30);
+  assert.equal(SOL.bangkokInstant(d, 6 * 60 + 15).toISOString(), '2026-12-20T23:15:00.000Z'.replace('20T23', '19T23'));
+});
+
+await test('weather payloads are validated; garbage becomes null (fallback)', () => {
+  const ok = W.normaliseWeather({ cloud: 80, precip: 2, windMs: 4, windFrom: 90 }, 1);
+  assert.ok(ok && Math.abs(ok.cloud - 0.8) < 1e-9 && ok.rainMm === 2 && ok.rain > 0.4 && ok.rain < 0.6);
+  assert.equal(W.normaliseWeather(null), null);
+  assert.equal(W.normaliseWeather({ error: 'x' }), null);
+  assert.equal(W.normaliseWeather({ cloud: 'lots' }), null);
+  assert.equal(W.rainStrength(0), 0);
+  assert.equal(W.rainStrength(40), 1);
+});
+
+await test('preset selection follows the sun: noon → daylight, dusk passes golden → blue → night', () => {
+  assert.deepEqual(P.timePair(50, false), { a: 'daylight', b: 'daylight', t: 0 });
+  assert.equal(P.timePair(2, false).a, 'golden');
+  const mid = P.timePair(-3, false);
+  assert.ok(mid.a === 'blue' || mid.b === 'blue');
+  assert.equal(P.timePair(-30, false).a, 'night');
+  assert.equal(P.timePair(2, true).a, 'sunrise'); // morning light is a different look from evening
+});
+
+await test('environment solves without weather (time-based fallback) and rain never turns night into day', () => {
+  const out = P.createState();
+  const night = new Date('2026-12-20T16:00:00Z'); // 23:00 Bangkok
+  const r0 = M.solveEnvironment(out, night, null, ENV.defaultOverrides());
+  assert.ok(r0.elevation < -20 && out.signGlow > 0.9 && out.sunIntensity < 0.5, 'night without weather');
+  const wx = W.normaliseWeather({ cloud: 100, precip: 6, windMs: 7, windFrom: 200 })!;
+  const r1 = M.solveEnvironment(out, night, wx, ENV.defaultOverrides());
+  assert.ok(r1.elevation < -20 && out.sunIntensity < 0.5 && out.exposure > 1.0, 'rainy night stays night');
+  assert.ok(out.rain > 0.5, 'rain is reported');
+  const noon = new Date('2026-12-20T05:00:00Z');
+  M.solveEnvironment(out, noon, null, ENV.defaultOverrides());
+  const clearDay = out.sunIntensity;
+  M.solveEnvironment(out, noon, wx, ENV.defaultOverrides());
+  assert.ok(out.sunIntensity < clearDay * 0.5 && out.cloudCover > 0.8, 'rainy noon is overcast and dimmer');
+});
+
+await test('dev overrides win over auto, and light direction matches the visible sun', async () => {
+  const out = P.createState();
+  const ov = { ...ENV.defaultOverrides(), preset: 'golden' as const, sunIntensity: 0.5 };
+  const r = M.solveEnvironment(out, new Date('2026-12-20T05:00:00Z'), null, ov);
+  assert.equal(r.label, 'preset: golden');
+  assert.ok(out.sunIntensity < P.PRESETS.golden.sunIntensity * 0.51);
+  const THREE = await import('three');
+  const sun = M.sunVector(new THREE.Vector3(), 30, 90), light = M.lightVector(new THREE.Vector3(), 30, 90);
+  assert.ok(sun.distanceTo(light) < 1e-6, 'by day the shadow light comes from the visible sun');
+  assert.ok(sun.x > 0.8, 'phi +90° is the right-hand side of the facade');
+  assert.ok(M.lightVector(new THREE.Vector3(), -20, 90).y > 0.5, 'at night the light is a high moon, never from below');
+});
+
+await test('/api/weather proxies MET Norway with an identifying User-Agent and cache headers; failures return 502', async () => {
+  const { default: handler } = await import('../api/weather');
+  const calls: { url: string; ua: string }[] = [];
+  const realFetch = globalThis.fetch;
+  const reply = (body: unknown, ok = true) => ({ ok, status: ok ? 200 : 503, json: async () => body }) as Response;
+  const res = () => { const r = { code: 0, headers: {} as Record<string, string>, body: undefined as unknown,
+    status(c: number) { r.code = c; return r; }, setHeader(k: string, v: string) { r.headers[k] = v; }, json(b: unknown) { r.body = b; } }; return r; };
+  try {
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      calls.push({ url: String(url), ua: String((init?.headers as Record<string, string>)['User-Agent']) });
+      return reply({ properties: { meta: { updated_at: 'x' }, timeseries: [{ time: '2026-12-20T12:00:00Z', data: { instant: { details: { cloud_area_fraction: 42, wind_speed: 3, wind_from_direction: 90 } }, next_1_hours: { summary: { symbol_code: 'rain' }, details: { precipitation_amount: 1.5 } } } }] } });
+    }) as typeof fetch;
+    const ok = res();
+    await handler(undefined, ok);
+    assert.equal(ok.code, 200);
+    assert.match(ok.headers['Cache-Control'], /s-maxage=900/);
+    assert.deepEqual({ cloud: (ok.body as Record<string, unknown>).cloud, precip: (ok.body as Record<string, unknown>).precip }, { cloud: 42, precip: 1.5 });
+    assert.match(calls[0].url, /api\.met\.no.*lat=13\.6884&lon=100\.3825/);
+    assert.match(calls[0].ua, /hook-menclub/);
+    globalThis.fetch = (async () => reply({}, false)) as typeof fetch;
+    const bad = res();
+    await handler(undefined, bad);
+    assert.equal(bad.code, 502);
+    globalThis.fetch = (async () => { throw new Error('network down'); }) as typeof fetch;
+    const down = res();
+    await handler(undefined, down);
+    assert.equal(down.code, 502);
+  } finally { globalThis.fetch = realFetch; }
+});
+
+await test('client weather service: unreachable endpoint resolves to null instead of throwing', async () => {
+  const realFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = (async () => { throw new TypeError('Failed to fetch'); }) as typeof fetch;
+    assert.equal(await W.getWeather(), null);
+    globalThis.fetch = (async () => ({ ok: true, status: 200, json: async () => ({ junk: true }) }) as Response) as typeof fetch;
+    assert.equal(await W.getWeather(), null);
+  } finally { globalThis.fetch = realFetch; }
+});
+
 console.log(`\n${passed} passed${process.exitCode ? ', some FAILED' : ''}`);

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { HERO_CHAIR, ramp } from '../config/sceneTimeline';
 import { rendererState } from '../debug';
 import { progress } from '../progress';
+import { EnvironmentController } from '../environment/EnvironmentController';
 import { BarberChair } from './BarberChair';
 import { CameraRig } from './CameraRig';
 import { Dust } from './Dust';
@@ -50,13 +51,14 @@ function Performance({ maxDpr, onReady }: { maxDpr: number; onReady: () => void 
 function DevProbe() {
   const camera = useThree((s) => s.camera);
   const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
   useEffect(() => {
     if (!import.meta.env.DEV) return;
     rendererState.info = gl.info;
     const w = window as unknown as Record<string, unknown>;
-    w.__xp = { ...(w.__xp as object), camera, gl, progress };
+    w.__xp = { ...(w.__xp as object), camera, gl, scene, progress };
     return () => { rendererState.info = null; };
-  }, [camera, gl]);
+  }, [camera, gl, scene]);
   return null;
 }
 
@@ -68,6 +70,7 @@ function World({ mobile, maxDpr, onReady }: { mobile: boolean; maxDpr: number; o
       <Performance maxDpr={maxDpr} onReady={onReady} />
       <DevProbe />
       <CameraRig />
+      <EnvironmentController mobile={mobile} />
       <Lighting mobile={mobile} />
       <Exterior />
       <EntranceDoor />

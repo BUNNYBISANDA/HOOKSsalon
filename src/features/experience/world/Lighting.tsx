@@ -4,9 +4,8 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { LIGHT_BLEND, ramp } from '../config/sceneTimeline';
 import { progress } from '../progress';
+import { env } from '../environment/envStore';
 import { STATIONS } from './Interior';
-
-const OUTSIDE_BG = new THREE.Color('#cfd0cf');
 
 /**
  * Daylight outside (one shadow-casting sun), warm-white practicals inside. The blend follows the
@@ -24,12 +23,12 @@ export function Lighting({ mobile }: { mobile: boolean }) {
   useEffect(() => {
     const pmrem = new THREE.PMREMGenerator(gl);
     const room = new RoomEnvironment();
-    const env = pmrem.fromScene(room, 0.04).texture;
-    scene.environment = env;
+    const roomEnv = pmrem.fromScene(room, 0.04).texture;
+    scene.environment = roomEnv;
     scene.environmentIntensity = 0.42;
-    scene.background = OUTSIDE_BG;
-    scene.fog = new THREE.Fog(OUTSIDE_BG, 28, 70);
-    return () => { env.dispose(); pmrem.dispose(); room.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } }); scene.environment = null; scene.fog = null; };
+    scene.background = env.state.skyHorizon.clone(); // the sky dome covers it; this only backs any gap
+    scene.fog = new THREE.Fog(env.state.fogColor.clone(), 28, 70);
+    return () => { roomEnv.dispose(); pmrem.dispose(); room.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } }); scene.environment = null; scene.fog = null; };
   }, [gl, scene]);
 
   useEffect(() => {
@@ -38,12 +37,27 @@ export function Lighting({ mobile }: { mobile: boolean }) {
 
   useFrame(() => {
     const k = ramp(progress.value, LIGHT_BLEND.start, LIGHT_BLEND.end); // 0 outside → 1 inside
-    if (sun.current) sun.current.intensity = 2.7 - 0.9 * k;
-    if (hemi.current) hemi.current.intensity = 1.15 - 0.9 * k;
-    gl.toneMappingExposure = 0.95 + 0.1 * k;
-    scene.environmentIntensity = 0.42 - 0.2 * k;
+    const e = env.state;
+    // Outdoors follows the live environment; indoors settles to the same fixed shop lighting at any hour,
+    // so walking through the door never produces a lighting jump.
+    if (sun.current) {
+      sun.current.intensity = e.sunIntensity * (1 - 0.33 * k);
+      sun.current.color.copy(e.sunColor);
+      sun.current.position.copy(env.lightDir).multiplyScalar(17.5);
+    }
+    if (hemi.current) {
+      hemi.current.intensity = THREE.MathUtils.lerp(e.hemiIntensity, 0.25, k);
+      hemi.current.color.copy(e.hemiSky);
+      hemi.current.groundColor.copy(e.hemiGround);
+    }
+    gl.toneMappingExposure = THREE.MathUtils.lerp(e.exposure, 1.05, k);
+    scene.environmentIntensity = THREE.MathUtils.lerp(e.envIntensity, 0.22, k);
+    const bg = scene.background as THREE.Color | null;
+    if (bg && bg.isColor) bg.copy(e.skyHorizon);
+    const fog = scene.fog as THREE.Fog | null;
+    if (fog) { fog.color.copy(e.fogColor); fog.near = e.fogNear; fog.far = e.fogFar; }
     if (inside.current) {
-      const s = 0.6 + 0.4 * k;
+      const s = (0.6 + 0.4 * k) * e.interiorBoost / 0.9;
       inside.current.children.forEach((l) => { const L = l as THREE.PointLight; L.intensity = (L.userData.base as number) * s; });
     }
   });
