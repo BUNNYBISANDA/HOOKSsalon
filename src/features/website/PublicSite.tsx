@@ -11,6 +11,7 @@ import { useAuth } from '@/services/auth';
 import { loginHash } from '@/app/router';
 import { useSmoothScroll, useTilt } from '@/shared/lib/motion';
 import { Wordmark } from '@/shared/components/Wordmark';
+import { setAppReady } from '@/features/brandIntro';
 import { About } from './About';
 import { Marquee } from './Decor';
 import { Header } from './Header';
@@ -29,6 +30,9 @@ export function PublicSite({ page }: { page: PublicPage }) {
   const [glFailed, setGlFailed] = useState(false);
   const home = page === 'home';
   const animated = capable && !glFailed;
+
+  // plain (non-3D) homepage is usable straight away; the 3D shop reports its own first frame
+  useEffect(() => { if (home && !animated) setAppReady(true); }, [home, animated]);
 
   // Booking needs a signed-in customer with a complete profile (name, phone, email).
   const needsLogin = page === 'book' && auth.status === 'ready' && !auth.canBook;

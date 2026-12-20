@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useLang } from '@/shared/i18n/LangContext';
 import { getLenis } from '@/shared/lib/motion';
 import { IconArrow } from '@/shared/components/Icons';
-import { Wordmark } from '@/shared/components/Wordmark';
+import { setAppReady } from '@/features/brandIntro/appReady';
 import { isPortrait, isSmallDevice } from './capability';
 import { SECTION_PROGRESS, TRACK_VH, clamp01 } from './config/sceneTimeline';
 import { ExperienceOverlay } from './ExperienceOverlay';
@@ -23,27 +23,15 @@ class GLBoundary extends Component<{ children: ReactNode; onError: () => void },
   render() { return this.state.failed ? null : this.props.children; }
 }
 
-function LoadingScreen({ done }: { done: boolean }) {
-  const { t } = useLang();
-  return (
-    <div className={`xp-loading ${done ? 'is-done' : ''}`} aria-hidden={done}>
-      <Wordmark size="md" />
-      <span className="xp-loading__bar"><span /></span>
-      <p className="xp-loading__text" role="status">{t('expLoading')}</p>
-    </div>
-  );
-}
-
 /**
  * The cinematic homepage: a tall scroll track with a sticky full-screen stage. Scroll position →
  * progress (0..1) → camera, scene animation and HTML overlays. Long pages of scroll never block
  * booking: Book now and Skip are always on screen.
  */
-export function BarberExperience({ section, onFail, onInView }: { section: string | null; onFail: () => void; onInView?: (inView: boolean) => void }) {
+export function BarberExperience({ section, onFail, onInView, onReady }: { section: string | null; onFail: () => void; onInView?: (inView: boolean) => void; onReady?: () => void }) {
   const { t } = useLang();
   const track = useRef<HTMLElement>(null);
   const [active, setActive] = useState(true);
-  const [ready, setReady] = useState(false);
   const [mobile] = useState(() => isSmallDevice() || isPortrait());
 
   // Track length follows the viewport shape (portrait phones get a little more scroll per scene).
@@ -127,7 +115,7 @@ export function BarberExperience({ section, onFail, onInView }: { section: strin
         <div className="xp-canvas">
           <GLBoundary onError={onFail}>
             <Suspense fallback={null}>
-              <ExperienceCanvas active={active} mobile={mobile} onReady={() => setReady(true)} />
+              <ExperienceCanvas active={active} mobile={mobile} onReady={() => { setAppReady(true); onReady?.(); }} />
             </Suspense>
           </GLBoundary>
         </div>
@@ -136,7 +124,6 @@ export function BarberExperience({ section, onFail, onInView }: { section: strin
           <button type="button" className="xp-skip" onClick={() => jumpTo(1)}>{t('expSkip')}</button>
           <a className="btn btn--inverse xp-book" href="#/book">{t('ctaBookNow')} <IconArrow className="btn__icon" /></a>
         </div>
-        <LoadingScreen done={ready} />
         {DevPanel && <Suspense fallback={null}><DevPanel /></Suspense>}
         {EnvironmentPanel && <Suspense fallback={null}><EnvironmentPanel /></Suspense>}
       </div>

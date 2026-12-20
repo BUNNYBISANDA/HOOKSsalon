@@ -103,12 +103,6 @@ html[lang='th'] .xp-mirror__title { line-height: 1.25; letter-spacing: 0; }
 .xp-book { min-width: 0; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
 
 /* loading */
-.xp-loading { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; background: #0b0b0b; color: #fff; transition: opacity .9s ease .15s, visibility 0s linear 1.1s; }
-.xp-loading.is-done { opacity: 0; visibility: hidden; }
-.xp-loading__bar { width: 160px; height: 1px; background: rgba(255,255,255,.2); position: relative; overflow: hidden; }
-.xp-loading__bar span { position: absolute; top: 0; left: -40%; width: 40%; height: 100%; background: #fff; animation: loadBar 1.1s cubic-bezier(.6,0,.4,1) infinite; }
-@keyframes loadBar { to { left: 100%; } }
-.xp-loading__text { font-size: .7rem; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: rgba(255,255,255,.6); }
 
 @media (max-width: 760px) {
   .xp-intro { bottom: 96px; }

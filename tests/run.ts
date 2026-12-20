@@ -449,4 +449,65 @@ await test('client weather service: unreachable endpoint resolves to null instea
   } finally { globalThis.fetch = realFetch; }
 });
 
+// ---- Brand intro: scissors → logo timeline (pure function of time) ----
+const IT = await import('@/features/brandIntro/introTimeline');
+
+await test('intro: starts as scissors only and settles on the exact official logo geometry', () => {
+  const a = IT.scene(0);
+  assert.equal(a.scissors.alpha, 0);
+  assert.ok(a.hDx < -400 && a.menDx < -600 && a.clubDx > 900, 'letters start off-stage');
+  const z = IT.scene(IT.T.settled);
+  assert.equal(z.official, true);
+  assert.ok(Math.abs(z.hDx) < 1e-9 && Math.abs(z.menDx) < 1e-9 && Math.abs(z.clubDx) < 1e-9, 'H, MEN, CLUB are home');
+  // rings are exactly the official double-O (outer ellipses, counters)
+  assert.ok(Math.abs(z.ringB.cx - 798.90) < 0.05 && Math.abs(z.ringA.cx - 1251.50) < 0.05, 'O centres');
+  assert.ok(Math.abs(z.ringB.rx - 251.5) < 1e-6 && Math.abs(z.ringB.ry - 244.1) < 1e-6, 'outer radii');
+  assert.ok(Math.abs(z.ringB.hx - 798.53) < 1e-6 && Math.abs(z.ringB.hrx - 115.88) < 1e-6 && Math.abs(z.ringA.hry - 125.65) < 1e-6, 'counters');
+  // blades are exactly the two halves of the official K chevron
+  const near = (p: number[], q: number[]) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-6;
+  const has = (pts: number[][], q: number[]) => pts.some((p) => near(p, q));
+  for (const q of [[1760.5, 686.5], [1926, 686.5], [1734, 912.5], [1581, 912.5]]) assert.ok(has(z.bladeB.pts, q), `upper stroke corner ${q}`);
+  for (const q of [[1581, 912.5], [1734, 912.5], [1933, 1159.5], [1763, 1159.5]]) assert.ok(has(z.bladeA.pts, q), `lower stroke corner ${q}`);
+  assert.ok(z.stem.y0 <= 686.5 && z.stem.y1 >= 1159.5, 'K stem fully revealed');
+  assert.ok(z.pivot.r <= 0.01 && !z.shankA.visible && !z.shankB.visible, 'no scissors parts left');
+});
+
+await test('intro: every moving point is continuous (no teleporting) and finite for the whole timeline', () => {
+  let prev = IT.scene(0);
+  const pts = (f: ReturnType<typeof IT.scene>) => [...f.bladeA.pts, ...f.bladeB.pts, [f.ringA.cx, f.ringA.cy], [f.ringB.cx, f.ringB.cy], [f.pivot.x, f.pivot.y]];
+  let maxStep = 0;
+  for (let t = 0.01; t <= IT.TOTAL + 1e-9; t += 0.01) {
+    const f = IT.scene(t);
+    for (const v of Object.values(f.ringA)) assert.ok(Number.isFinite(v), `ringA @${t}`);
+    const a = pts(prev), b = pts(f);
+    a.forEach((p, i) => { const d = Math.hypot(p[0] - b[i][0], p[1] - b[i][1]); maxStep = Math.max(maxStep, d); assert.ok(Number.isFinite(d)); });
+    prev = f;
+  }
+  // 10 ms step; the fastest part (a blade sweeping to the K) stays under ~60 stage units (≈ 10 px at desktop scale)
+  assert.ok(maxStep < 60, `largest 10ms jump was ${maxStep.toFixed(1)} units`);
+});
+
+await test('intro: the O openings stay open through the whole transformation (counter always inside the ring)', () => {
+  for (let t = 0; t <= IT.TOTAL; t += 0.02) {
+    const f = IT.scene(t);
+    for (const r of [f.ringA, f.ringB]) {
+      assert.ok(r.hrx > 10 && r.hry > 10, `counter closed @${t}`);
+      assert.ok(r.hrx < r.rx && r.hry < r.ry, `counter wider than the ring @${t}`);
+      assert.ok(Math.abs(r.hx - r.cx) + r.hrx < r.rx && Math.abs(r.hy - r.cy) + r.hry < r.ry, `counter leaves the ring @${t}`);
+    }
+  }
+});
+
+await test('intro: phases happen in story order (snip → rotate → rings → H/K → MENCLUB → hold → reveal)', () => {
+  const T = IT.T;
+  assert.ok(T.snip[0] >= T.arrive[1] && T.snipClosed > T.snip[0] && T.snipClosed < T.snip[1]);
+  assert.ok(T.rotate[1] <= T.rings[0] + 0.1 && T.rings[1] <= T.h[1]);
+  assert.ok(T.bladeB[0] >= T.pivotDrop[1] - 1e-9 && T.bladeA[0] > T.bladeB[0], 'blade B leaves first so the paths never cross');
+  assert.ok(T.menClub[0] >= T.bladeA[1] - 0.2 && T.menClub[1] <= T.settled + 1e-9);
+  assert.ok(T.holdEnd <= T.reveal[0] && Math.abs(IT.TOTAL - 4.3) < 1e-9);
+  // the snip really closes the blades (≈ parallel) and reopens them
+  const d = (t: number) => { const f = IT.scene(t); return Math.hypot(f.bladeA.pts[2][0] - f.bladeB.pts[2][0], f.bladeA.pts[2][1] - f.bladeB.pts[2][1]); };
+  assert.ok(d(T.snipClosed) < d(0.5) * 0.35 && d(T.snip[1] + 0.05) > d(T.snipClosed) * 2.5);
+});
+
 console.log(`\n${passed} passed${process.exitCode ? ', some FAILED' : ''}`);
