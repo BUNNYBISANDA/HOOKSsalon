@@ -87,7 +87,7 @@ export function Exterior() {
 
       {/* Planter under the window + cactus by the door */}
       <Box size={[3.6, 0.42, 0.42]} mat={mats.blackMatte} position={[1.5, 0.21, 0.32]} />
-      <Instances geometry={leaf} material={mats.plant} items={LEAVES} />
+      <Instances geometry={leaf} material={mats.plantSway} items={LEAVES} />
       <Cyl r={0.2} h={0.48} mat={mats.terracotta} position={[-4.45, 0.24, 0.5]} />
       <Cyl r={0.07} h={0.75} mat={mats.plant} position={[-4.45, 0.85, 0.5]} />
       <Cyl r={0.05} h={0.3} mat={mats.plant} position={[-4.33, 0.95, 0.5]} rotation={[0, 0, -0.5]} />

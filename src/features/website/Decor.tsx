@@ -15,7 +15,10 @@ export function BarberPole({ className = '' }: { className?: string }) {
 /** Infinite scrolling ticker of services. */
 export function Marquee() {
   const { t } = useLang();
-  const words = t('marquee').split('|');
+  // Repeat the list so one loop section is always wider than the screen; the track then slides exactly
+  // one section (-50%) and restarts invisibly, with no gap at the end on wide monitors.
+  const base = t('marquee').split('|');
+  const words = Array.from({ length: 4 }, () => base).flat();
   const row = (k: string) => (
     <div className="marquee__row" aria-hidden={k === 'b' ? true : undefined} key={k}>
       {words.map((w, i) => (

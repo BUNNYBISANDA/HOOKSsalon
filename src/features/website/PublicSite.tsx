@@ -88,8 +88,8 @@ export function PublicSite({ page }: { page: PublicPage }) {
       </main>
       <footer className="site-footer">
         <div className="container site-footer__inner">
-          <Wordmark size="sm" />
-          <p className="muted small">© {new Date().getFullYear()} {SHOP.name}</p>
+          <Wordmark size="sm" inverse />
+          <p className="small site-footer__copy">© {new Date().getFullYear()} {SHOP.name}</p>
           <span className="site-footer__links">
             <a className="small" href="#/admin">{t('staffLink')}</a>
           </span>

@@ -197,3 +197,14 @@ html[lang='th'] .xp-mirror__title { line-height: 1.25; letter-spacing: 0; }
 
 /* Desktop/laptop: hide the large HOOK wordmark in the hero (the shop sign already shows it) */
 @media (min-width: 761px) { .xp-intro__title { display: none; } }
+
+/* After dusk the street is dark, so the hero copy that sits on the pavement switches to light ink. */
+html[data-xp-tone="dark"] .xp-intro { color: #f5f5f3; }
+html[data-xp-tone="dark"] .xp-facts { color: #e8e8e6; }
+html[data-xp-tone="dark"] .xp-intro .status-dot { border-color: #f5f5f3; }
+html[data-xp-tone="dark"] .xp-intro .status-dot.is-open { background: #f5f5f3; }
+html[data-xp-tone="dark"] .xp-hint { color: #f5f5f3; }
+html[data-xp-tone="dark"] .xp-hint__line { background: rgba(255,255,255,.3); }
+html[data-xp-tone="dark"] .xp-hint__line::after { background: #f5f5f3; }
+@media (max-width: 760px) { html[data-xp-tone="dark"] .xp-intro__inner { background: rgba(14,14,16,.72); } }
+.xp-intro, .xp-facts, .xp-hint { transition: color .8s ease; }
