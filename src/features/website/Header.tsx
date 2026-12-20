@@ -24,7 +24,7 @@ export function Header({ page, fixed = false, dark = false }: { page: PublicPage
     <header className={`site-header ${fixed ? 'site-header--fixed' : ''} ${dark ? 'site-header--dark' : ''} ${scrolled ? 'is-scrolled' : ''}`}>
       <div className="container site-header__inner">
         <a href="#/" className="site-header__brand" aria-label="Hook Menclub">
-          <Wordmark size="sm" />
+          <Wordmark size="sm" inverse={dark} />
         </a>
 
         <nav className="site-header__nav" aria-label="Main">

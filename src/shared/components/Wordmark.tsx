@@ -1,10 +1,7 @@
-import { SHOP } from '@/shared/config/shop';
+import logo from '../../../HOOK-MENCLUB.svg';
 
-export function Wordmark({ size = 'md' }: { size?: 'sm' | 'md' | 'xl' }) {
+export function Wordmark({ size = 'md', inverse = false }: { size?: 'sm' | 'md' | 'xl'; inverse?: boolean }) {
   return (
-    <span className={`wordmark wordmark--${size}`} aria-label={SHOP.name}>
-      <span className="wordmark__main" aria-hidden="true">{SHOP.wordmark}</span>
-      <span className="wordmark__sub" aria-hidden="true">{SHOP.wordmarkSub}</span>
-    </span>
+    <img className={`wordmark wordmark--${size}${inverse ? ' wordmark--inverse' : ''}`} src={logo} alt="Hook Menclub" />
   );
 }
