@@ -22,7 +22,7 @@ export function StillHero() {
       <div className="xh-shade" aria-hidden="true" />
       <div className="xh-copy xh-copy--still">
         <AsciiReveal as="div" className="xh-copy__inner" preset="decode" duration="cinematic">
-          <h1 id="hero-title" className="xh-title"><Wordmark size="xl" /></h1>
+          <h1 id="hero-title" className="xh-title"><Wordmark size="xl" inverse /></h1>
           <p className="xh-tag">{t('tagline')}</p>
           <ul className="xh-facts">
             <li><span className={`status-dot ${open ? 'is-open' : ''}`} aria-hidden="true" />{status}</li>
