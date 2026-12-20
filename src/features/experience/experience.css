@@ -194,3 +194,6 @@ html[lang='th'] .xp-mirror__title { line-height: 1.25; letter-spacing: 0; }
 @media (max-width: 760px) and (max-height: 700px) {
   .xp-final__grid > div:nth-child(4) { display: none; } /* LINE is also a button in the reception scene */
 }
+
+/* Desktop/laptop: hide the large HOOK wordmark in the hero (the shop sign already shows it) */
+@media (min-width: 761px) { .xp-intro__title { display: none; } }

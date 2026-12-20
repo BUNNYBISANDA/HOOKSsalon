@@ -100,11 +100,11 @@ export function Exterior() {
       <Box size={[1.1, 0.06, 0.08]} mat={mats.charcoal} position={[6.4, 4.75, 7.7]} />
       <Box size={[0.42, 0.1, 0.18]} mat={mats.blackSatin} position={[5.9, 4.7, 7.7]} />
 
-      {/* Neighbouring units */}
-      <Box size={[10, 5.0, 0.5]} mat={mats.concrete} position={[-10.05, 2.5, -0.25]} />
+      {/* Neighbouring units: inner edge tucked 5cm under the facade so no sunlit side face (shadow acne) shows in the seam */}
+      <Box size={[10, 5.0, 0.48]} mat={mats.concrete} position={[-9.95, 2.5, -0.26]} />
       <Box size={[4.4, 2.5, 0.06]} mat={mats.rib} position={[-8.6, 1.25, 0.03]} />
       <Box size={[9.8, 0.12, 1.8]} mat={mats.charcoal} position={[-10.05, 3.2, 0.9]} />
-      <Box size={[10, 4.6, 0.5]} mat={mats.concreteDark} position={[10.05, 2.3, -0.25]} />
+      <Box size={[10, 4.6, 0.48]} mat={mats.concreteDark} position={[9.95, 2.3, -0.26]} />
       <Box size={[5.2, 2.6, 0.06]} mat={mats.rib} position={[9.2, 1.3, 0.03]} />
       <Box size={[9.8, 0.12, 2.0]} mat={mats.charcoal} position={[10.05, 3.45, 1.0]} />
     </group>

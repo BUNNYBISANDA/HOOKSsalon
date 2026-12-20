@@ -15,9 +15,9 @@ export function EntranceDoor() {
     // ease-out so the door slows as it reaches fully open
     if (ref.current) ref.current.rotation.y = DOOR.angle * (1 - Math.pow(1 - t, 2.2));
   });
-  const W = 1.14;
+  const W = 1.2;
   return (
-    <group ref={ref} position={[-2.37, 0, -0.06]}>
+    <group ref={ref} position={[-2.4, 0, -0.06]}>
       <Box size={[0.06, 2.3, 0.05]} mat={mats.blackSatin} position={[0.03, 1.15, 0]} />
       <Box size={[0.06, 2.3, 0.05]} mat={mats.blackSatin} position={[W - 0.03, 1.15, 0]} />
       <Box size={[W, 0.08, 0.05]} mat={mats.blackSatin} position={[W / 2, 2.26, 0]} />

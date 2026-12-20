@@ -49,15 +49,15 @@ export function Interior() {
 
   return (
     <group>
-      {/* shell */}
+      {/* shell: front faces sit 5cm behind the shopfront wall (z -0.3) so they never z-fight with the facade */}
       <mesh geometry={geo.plane} material={mats.floor} position={[0, 0, -7.5]} rotation={[-Math.PI / 2, 0, 0]} scale={[10, 15, 1]} receiveShadow />
-      <Box size={[10.6, 0.8, 15.3]} mat={mats.ceiling} position={[0, 3.8, -7.65]} />
-      <Box size={[0.3, 3.4, 15]} mat={mats.wall} position={[-5.15, 1.7, -7.5]} />
-      <Box size={[0.3, 3.4, 15]} mat={mats.wall} position={[5.15, 1.7, -7.5]} />
+      <Box size={[10.6, 0.8, 14.95]} mat={mats.ceiling} position={[0, 3.8, -7.825]} />
+      <Box size={[0.3, 3.4, 14.65]} mat={mats.wall} position={[-5.15, 1.7, -7.675]} />
+      <Box size={[0.3, 3.4, 14.65]} mat={mats.wall} position={[5.15, 1.7, -7.675]} />
       <Box size={[10.6, 3.4, 0.3]} mat={mats.wall} position={[0, 1.7, -15.15]} />
       {/* skirting */}
-      <Box size={[0.02, 0.08, 15]} mat={mats.blackMatte} position={[-4.99, 0.04, -7.5]} cast={false} />
-      <Box size={[0.02, 0.08, 15]} mat={mats.blackMatte} position={[4.99, 0.04, -7.5]} cast={false} />
+      <Box size={[0.02, 0.08, 14.6]} mat={mats.blackMatte} position={[-4.99, 0.04, -7.7]} cast={false} />
+      <Box size={[0.02, 0.08, 14.6]} mat={mats.blackMatte} position={[4.99, 0.04, -7.7]} cast={false} />
 
       <NoShadows>
       {/* ceiling: track rails with spot cans, AC unit */}

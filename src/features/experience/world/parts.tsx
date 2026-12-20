@@ -25,7 +25,7 @@ export function ContactBlob({ position, size }: { position: V3; size: [number, n
 }
 
 /** Instanced copies of one geometry; `items` are [position, scale, rotationY?]. */
-export function Instances({ geometry, material, items, cast = true }: { geometry: THREE.BufferGeometry; material: THREE.Material; items: [V3, V3, number?][]; cast?: boolean }) {
+export function Instances({ geometry, material, items, cast = true, receive = true }: { geometry: THREE.BufferGeometry; material: THREE.Material; items: [V3, V3, number?][]; cast?: boolean; receive?: boolean }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   useLayoutEffect(() => {
     const m = ref.current;
@@ -38,7 +38,7 @@ export function Instances({ geometry, material, items, cast = true }: { geometry
     m.instanceMatrix.needsUpdate = true;
     m.computeBoundingSphere();
   }, [items]);
-  return <instancedMesh ref={ref} args={[geometry, material, items.length]} castShadow={cast} receiveShadow />;
+  return <instancedMesh ref={ref} args={[geometry, material, items.length]} castShadow={cast} receiveShadow={receive} />;
 }
 
 /**
