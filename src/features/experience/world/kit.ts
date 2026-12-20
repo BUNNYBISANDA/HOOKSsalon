@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react';
 import * as THREE from 'three';
 import { SHOP } from '@/shared/config/shop';
 import { fmtTime } from '@/shared/lib/time';
+import logoUrl from '../../../../HOOK-MENCLUB.svg';
 
 /**
  * Shared textures, materials and geometry for the whole world. Built once, shared by every mesh,
@@ -48,6 +49,19 @@ export function createKit(opts: { mobile: boolean }) {
     const t = tex(c);
     textDraws.push({ tex: t, c, draw });
     return t;
+  };
+  // Supplied brand logo (black SVG): tinted and drawn onto the signage textures once it has loaded.
+  const logo = new Image();
+  logo.src = logoUrl;
+  const LOGO_RATIO = 1829 / 668;
+  const drawLogo = (g: CanvasRenderingContext2D, cx: number, cy: number, w: number, color: string) => {
+    if (!logo.complete || !logo.naturalWidth) return;
+    const h = w / LOGO_RATIO;
+    const [c, t] = canvas(Math.ceil(w), Math.ceil(h));
+    t.drawImage(logo, 0, 0, c.width, c.height);
+    t.globalCompositeOperation = 'source-in';
+    t.fillStyle = color; t.fillRect(0, 0, c.width, c.height);
+    g.drawImage(c, cx - w / 2, cy - h / 2);
   };
   const S = opts.mobile ? 512 : 1024;
 
@@ -153,23 +167,11 @@ export function createKit(opts: { mobile: boolean }) {
   // ---------- text textures (signage, screens) ----------
   const signTex = textTex(2048, 120, (g, w, h) => {
     g.fillStyle = '#0b0b0b'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#ffffff';
-    g.textBaseline = 'alphabetic';
-    g.font = `900 100px ${DISPLAY}`;
-    g.letterSpacing = '-4px';
-    g.fillText('HOOK', 1300, 96);
-    const hw = g.measureText('HOOK').width;
-    g.font = `600 24px ${DISPLAY}`;
-    g.letterSpacing = '15px';
-    g.fillText('MENCLUB', 1300 + hw + 24, 96);
+    drawLogo(g, 1560, h / 2, 300, '#ffffff');
   });
   const lightboxTex = textTex(256, 256, (g, w, h) => {
     g.fillStyle = '#0b0b0b'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#fff'; g.textAlign = 'center';
-    g.font = `900 78px ${DISPLAY}`; g.letterSpacing = '-3px';
-    g.fillText('HOOK', w / 2, 138);
-    g.font = `600 17px ${DISPLAY}`; g.letterSpacing = '9px';
-    g.fillText('MENCLUB', w / 2 + 4, 170);
+    drawLogo(g, w / 2, h / 2, 210, '#ffffff');
   });
   const hoursTex = textTex(512, 384, (g, w, h) => {
     g.fillStyle = '#141414'; g.fillRect(0, 0, w, h);
@@ -181,11 +183,7 @@ export function createKit(opts: { mobile: boolean }) {
   });
   const tvTex = textTex(512, 288, (g, w, h) => {
     g.fillStyle = '#f4f4f4'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#0b0b0b'; g.textAlign = 'center';
-    g.font = `900 120px ${DISPLAY}`; g.letterSpacing = '-5px';
-    g.fillText('HOOK', w / 2, 170);
-    g.font = `600 22px ${DISPLAY}`; g.letterSpacing = '14px';
-    g.fillText('MENCLUB', w / 2 + 7, 212);
+    drawLogo(g, w / 2, h / 2, 360, '#0b0b0b');
   });
   const tabletTex = textTex(384, 256, (g, w, h) => {
     g.fillStyle = '#0d0d0d'; g.fillRect(0, 0, w, h);
@@ -215,6 +213,10 @@ export function createKit(opts: { mobile: boolean }) {
     g.fillText(String(n), w / 2, 100);
   }));
 
+  const redrawText = () => {
+    for (const d of textDraws) { const g = d.c.getContext("2d")!; d.draw(g, d.c.width, d.c.height); d.tex.needsUpdate = true; }
+  };
+  logo.onload = redrawText;
   if (document.fonts?.ready) {
     document.fonts.ready.then(() => {
       for (const d of textDraws) { const g = d.c.getContext("2d")!; d.draw(g, d.c.width, d.c.height); d.tex.needsUpdate = true; }
