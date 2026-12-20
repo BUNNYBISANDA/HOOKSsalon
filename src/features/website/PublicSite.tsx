@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { BarberExperience, canRunExperience } from '@/features/experience';
 import { SHOP } from '@/shared/config/shop';
 import { fmtTime } from '@/shared/lib/time';
@@ -29,10 +29,6 @@ export function PublicSite({ page }: { page: PublicPage }) {
   const [glFailed, setGlFailed] = useState(false);
   const home = page === 'home';
   const animated = capable && !glFailed;
-  const [heroInView, setHeroInView] = useState(home);
-  // the still photo hero is short; only the walkthrough keeps the header dark while it plays
-  const darkHeader = home && animated && heroInView;
-  const onHeroInView = useCallback((v: boolean) => setHeroInView(v), []);
 
   // Booking needs a signed-in customer with a complete profile (name, phone, email).
   const needsLogin = page === 'book' && auth.status === 'ready' && !auth.canBook;
@@ -59,12 +55,12 @@ export function PublicSite({ page }: { page: PublicPage }) {
       <a className="skip-link" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>
         {t('skip')}
       </a>
-      <Header page={page} fixed={home} dark={darkHeader} />
+      <Header page={page} fixed={home} />
       <main id="main" tabIndex={-1} key={page} className="page-in">
         {home && (
           <>
             {animated
-              ? <BarberExperience section={null} onFail={() => setGlFailed(true)} onInView={onHeroInView} />
+              ? <BarberExperience section={null} onFail={() => setGlFailed(true)} />
               : <StillHero />}
             <Marquee />
             <Services />
@@ -91,11 +87,12 @@ export function PublicSite({ page }: { page: PublicPage }) {
           <Wordmark size="sm" />
           <p className="muted small">© {new Date().getFullYear()} {SHOP.name}</p>
           <span className="site-footer__links">
+            <a className="small" href={auth.user ? '#/account' : '#/login'}>{t('navAccountShort')}</a>
             <a className="small" href="#/admin">{t('staffLink')}</a>
           </span>
         </div>
       </footer>
-      {page !== 'book' && !darkHeader && <StickyBar />}
+      {!home && page !== 'book' && <StickyBar />}
     </>
   );
 }

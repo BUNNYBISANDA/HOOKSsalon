@@ -1,12 +1,12 @@
 import { AsciiReveal } from 'ascii-reveal';
 import outsideImg from '@/assets/images/outsideshop.webp';
+import heroLogo from '@/assets/images/hook-hero.svg';
 import { SHOP } from '@/shared/config/shop';
 import { useLang } from '@/shared/i18n/LangContext';
 import { useNow } from '@/shared/lib/useNow';
 import { fmtTime } from '@/shared/lib/time';
 import { SectionLink } from '@/app/router';
 import { IconArrow, IconStar } from '@/shared/components/Icons';
-import { Wordmark } from '@/shared/components/Wordmark';
 
 /** Home hero for devices that can't run the 3D walkthrough (no WebGL, reduced motion): the shopfront photo. */
 export function StillHero() {
@@ -22,7 +22,7 @@ export function StillHero() {
       <div className="xh-shade" aria-hidden="true" />
       <div className="xh-copy xh-copy--still">
         <AsciiReveal as="div" className="xh-copy__inner" preset="decode" duration="cinematic">
-          <h1 id="hero-title" className="xh-title"><Wordmark size="xl" inverse /></h1>
+          <h1 id="hero-title" className="xh-title"><img className="wordmark wordmark--xl wordmark--inverse" src={heroLogo} alt="Hook Menclub" /></h1>
           <p className="xh-tag">{t('tagline')}</p>
           <ul className="xh-facts">
             <li><span className={`status-dot ${open ? 'is-open' : ''}`} aria-hidden="true" />{status}</li>
