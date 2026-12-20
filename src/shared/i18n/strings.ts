@@ -142,6 +142,7 @@ const th = {
   vInstagram: 'Instagram',
   vFacebook: 'Facebook',
   directions: 'นำทางด้วย Google Maps',
+  mapTitle: 'แผนที่ Google Maps ของ {name}',
   staffLink: 'สำหรับพนักงาน',
 
   adminTitle: 'ระบบหลังร้าน',
@@ -430,6 +431,7 @@ const en: Dict = {
   vInstagram: 'Instagram',
   vFacebook: 'Facebook',
   directions: 'Directions on Google Maps',
+  mapTitle: 'Google Maps location of {name}',
   staffLink: 'Staff',
 
   adminTitle: 'Staff',
