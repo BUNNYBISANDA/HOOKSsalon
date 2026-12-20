@@ -45,3 +45,15 @@ export const IconArrow = (p: P) => (
 export const IconUser = (p: P) => (
   <svg {...base} {...p}><circle cx="12" cy="8.5" r="3.6" /><path d="M4.5 20c.9-3.6 3.9-5.5 7.5-5.5s6.6 1.9 7.5 5.5" /></svg>
 );
+export const IconAppointments = (p: P) => (
+  <svg {...base} {...p}><rect x="3.5" y="5" width="17" height="15" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg>
+);
+export const IconProfile = (p: P) => (
+  <svg {...base} {...p}><circle cx="12" cy="8.5" r="3.6" /><path d="M4.5 20c.9-3.6 3.9-5.5 7.5-5.5s6.6 1.9 7.5 5.5" /></svg>
+);
+export const IconSignOut = (p: P) => (
+  <svg {...base} {...p}><path d="M10 3H4v18h6M15 7l5 5-5 5M9 12h11" /></svg>
+);
+export const IconChevron = (p: P) => (
+  <svg {...base} {...p}><path d="m6 9 6 6 6-6" /></svg>
+);

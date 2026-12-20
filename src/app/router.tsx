@@ -66,7 +66,7 @@ export function loginHash(returnTo: string): string {
 }
 
 /** `#/book` and `#/about` are pages; `#/services` and `#/visit` scroll to a section on the home page. */
-export function SectionLink({ section, className, children, prefix = '' }: { section: string; className?: string; children: ReactNode; prefix?: string }) {
+export function SectionLink({ section, className, children, prefix = '', current = false }: { section: string; className?: string; children: ReactNode; prefix?: string; current?: boolean }) {
   const onClick = (e: MouseEvent) => {
     e.preventDefault();
     const target = `#/${prefix}${section}`;
@@ -75,7 +75,7 @@ export function SectionLink({ section, className, children, prefix = '' }: { sec
     else scrollToSection(section);
   };
   return (
-    <a href={`#/${prefix}${section}`} className={className} onClick={onClick}>
+    <a href={`#/${prefix}${section}`} className={className} aria-current={current ? 'page' : undefined} onClick={onClick}>
       {children}
     </a>
   );

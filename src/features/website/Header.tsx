@@ -1,59 +1,187 @@
-import { useEffect, useState } from 'react';
+﻿import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLang } from '@/shared/i18n/LangContext';
-import { SectionLink } from '@/app/router';
+import { getHashParam, loginHash, SectionLink, useRoute } from '@/app/router';
 import type { PublicPage } from '@/app/router';
 import { useAuth } from '@/services/auth';
-import { IconArrow, IconUser } from '@/shared/components/Icons';
+import { IconAppointments, IconArrow, IconChevron, IconProfile, IconSignOut, IconUser } from '@/shared/components/Icons';
 import { Wordmark } from '@/shared/components/Wordmark';
 
-export function Header({ page, fixed = false, dark = false }: { page: PublicPage; fixed?: boolean; dark?: boolean }) {
+export function Header({ page, fixed = false }: { page: PublicPage; fixed?: boolean }) {
   const { t, lang, setLang } = useLang();
   const auth = useAuth();
-  const initial = (auth.profile?.name || auth.user?.name || auth.user?.email || '?').trim().charAt(0).toUpperCase();
+  const route = useRoute();
+  const section = route.page === 'home' ? route.section : null;
+  const customerName = auth.profile?.name.trim() || auth.user?.name?.trim() || '';
+  const firstName = customerName.split(/\s+/)[0];
+  const initial = Array.from(firstName)[0]?.toUpperCase();
+  const [open, setOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState<'desktop' | 'mobile' | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState(false);
+  const header = useRef<HTMLElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const desktopAccount = useRef<HTMLButtonElement>(null);
+  const mobileAccount = useRef<HTMLButtonElement>(null);
+  const accountView = page === 'account' ? getHashParam('view') : null;
+  const hasProfile = !!auth.profile;
 
-  // compact the bar once the page has moved
-  const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    const on = () => setScrolled(window.scrollY > 24);
-    on();
-    window.addEventListener('scroll', on, { passive: true });
-    return () => window.removeEventListener('scroll', on);
+  const closeMenus = useCallback(() => {
+    setOpen(false);
+    setAccountOpen(null);
+    setSignOutError(false);
   }, []);
 
-  return (
-    <header className={`site-header ${fixed ? 'site-header--fixed' : ''} ${dark ? 'site-header--dark' : ''} ${scrolled ? 'is-scrolled' : ''}`}>
-      <div className="container site-header__inner">
-        <a href="#/" className="site-header__brand" aria-label="Hook Menclub">
-          <Wordmark size="sm" inverse={dark} />
-        </a>
+  const focusAccountView = useCallback((view: string) => {
+    const target = view === 'profile' ? document.querySelector<HTMLElement>('.account .acc-form') : document.querySelector<HTMLElement>('.account .acc-h');
+    if (!target) return;
+    const focus = view === 'profile' ? document.getElementById('ac-name') : document.getElementById('main');
+    focus?.focus({ preventScroll: true });
+    const offset = header.current?.getBoundingClientRect().bottom ?? 88;
+    window.scrollTo({ top: window.scrollY + target.getBoundingClientRect().top - offset - 16, behavior: 'instant' });
+  }, []);
 
-        <nav className="site-header__nav" aria-label="Main">
-          <a href="#/" aria-current={page === 'home' ? 'page' : undefined}><span>{t('navHome')}</span></a>
-          <SectionLink section="services"><span>{t('navServices')}</span></SectionLink>
-          <a href="#/about" aria-current={page === 'about' ? 'page' : undefined}><span>{t('navAbout')}</span></a>
-          <SectionLink section="visit"><span>{t('navVisit')}</span></SectionLink>
-        </nav>
+  useEffect(() => {
+    if (!hasProfile || (accountView !== 'profile' && accountView !== 'appointments')) return;
+    const frame = requestAnimationFrame(() => focusAccountView(accountView));
+    return () => cancelAnimationFrame(frame);
+  }, [accountView, hasProfile, focusAccountView]);
 
-        <div className="site-header__actions">
-          {auth.user ? (
-            <a href="#/account" className="hdr-account" aria-current={page === 'account' ? 'page' : undefined} aria-label={t('navAccount')}>
-              <span className="avatar" aria-hidden="true">{initial}</span>
-              <span className="hdr-account__label">{t('navAccount')}</span>
-            </a>
-          ) : (
-            <a href="#/login" className="hdr-account" aria-label={t('authSignIn')}>
-              <IconUser className="hdr-account__icon" />
-              <span className="hdr-account__label">{t('authSignIn')}</span>
-            </a>
-          )}
-          <div className="lang-toggle" role="group" aria-label={t('langToggle')}>
-            <button type="button" aria-pressed={lang === 'th'} onClick={() => setLang('th')} lang="th">TH</button>
-            <button type="button" aria-pressed={lang === 'en'} onClick={() => setLang('en')} lang="en">EN</button>
-          </div>
-          <a href="#/book" className="hdr-book" aria-current={page === 'book' ? 'page' : undefined}>
-            <span>{t('navBook')}</span><IconArrow className="hdr-book__icon" />
-          </a>
+  useEffect(() => {
+    if (!open && !accountOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        if (accountOpen) {
+          setAccountOpen(null);
+          setSignOutError(false);
+          (accountOpen === 'desktop' ? desktopAccount : mobileAccount).current?.focus();
+        } else {
+          closeMenus();
+          toggle.current?.focus();
+        }
+      }
+    };
+    const onPointer = (event: PointerEvent) => {
+      const target = event.target as HTMLElement;
+      if (!header.current?.contains(target)) closeMenus();
+      else if (accountOpen && !target.closest('.hdr-account-group') && !target.closest('.lang-toggle')) setAccountOpen(null);
+    };
+    const desktop = window.matchMedia('(min-width: 900px)');
+    const onResize = () => closeMenus();
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('pointerdown', onPointer);
+    window.addEventListener('hashchange', closeMenus);
+    desktop.addEventListener('change', onResize);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('pointerdown', onPointer);
+      window.removeEventListener('hashchange', closeMenus);
+      desktop.removeEventListener('change', onResize);
+    };
+  }, [open, accountOpen, closeMenus]);
+
+  useEffect(() => {
+    setAccountOpen(null);
+  }, [auth.user?.id]);
+
+  const signOut = async () => {
+    setSigningOut(true);
+    setSignOutError(false);
+    try {
+      await auth.backend.signOut();
+      await auth.refresh();
+      // Let the protected page react to the cleared session before returning home.
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      window.location.hash = '#/';
+      closeMenus();
+    } catch {
+      setSignOutError(true);
+    } finally {
+      setSigningOut(false);
+    }
+  };
+
+  const links = (
+    <>
+      <a href="#/" aria-current={page === 'home' && !section ? 'page' : undefined}><span>{t('navHome')}</span></a>
+      <SectionLink section="services" current={section === 'services'}><span>{t('navServices')}</span></SectionLink>
+      <a href="#/about" aria-current={page === 'about' ? 'page' : undefined}><span>{t('navAbout')}</span></a>
+      <SectionLink section="visit" current={section === 'visit'}><span>{t('navVisit')}</span></SectionLink>
+    </>
+  );
+  const account = (placement: 'desktop' | 'mobile') => {
+    const mobile = placement === 'mobile';
+    const expanded = accountOpen === placement;
+    const panelId = `header-account-${placement}`;
+    if (!auth.user && mobile) return (
+      <a href="#/login" className="hdr-account" aria-label={t('authSignIn')} onClick={closeMenus}>
+        <IconUser className="hdr-account__icon" strokeWidth={2.25} /><span>{t('authSignIn')}</span>
+      </a>
+    );
+    if (!auth.user) return (
+      <div className="hdr-account-group">
+        <button ref={desktopAccount} type="button" className="hdr-account" aria-label={t('authSignIn')} aria-expanded={expanded} aria-controls={panelId} onClick={() => setAccountOpen(expanded ? null : placement)}>
+          <IconUser className="hdr-account__icon" strokeWidth={2.25} />
+        </button>
+        <div id={panelId} className="hdr-account-panel" hidden={!expanded}>
+          <div className="hdr-account-panel__identity">{t('navYourAccount')}</div>
+          <a href="#/login" onClick={closeMenus}><IconUser strokeWidth={2.25} />{t('authSignIn')}</a>
+          <p className="hdr-account-panel__hint">{t('navManageAppointments')}</p>
         </div>
+      </div>
+    );
+    const accountHref = (view: string) => {
+      const href = `#/account?view=${view}`;
+      return auth.profile ? href : loginHash(href);
+    };
+    const selectView = (view: string) => {
+      closeMenus();
+      if (window.location.hash === accountHref(view)) requestAnimationFrame(() => focusAccountView(view));
+    };
+    return (
+      <div className="hdr-account-group">
+        <button ref={mobile ? mobileAccount : desktopAccount} type="button" className={`hdr-account${mobile ? ' hdr-account--mobile' : ''}`} aria-label={customerName || t('navAccount')} aria-expanded={expanded} aria-controls={panelId} onClick={() => { setSignOutError(false); setAccountOpen(expanded ? null : placement); }}>
+          <span className="avatar" aria-hidden="true">{initial || <IconUser strokeWidth={2.25} />}</span>{mobile && <><span className="hdr-account__name">{firstName || t('navAccountShort')}</span><IconChevron className="hdr-account__chevron" strokeWidth={2.25} /></>}
+        </button>
+        <div id={panelId} className="hdr-account-panel" hidden={!expanded}>
+          {!mobile && <div className={`hdr-account-panel__identity${firstName ? ' hdr-account-panel__identity--name' : ''}`}>{firstName || t('navYourAccount')}</div>}
+          <a href={accountHref('appointments')} onClick={() => selectView('appointments')}><IconAppointments strokeWidth={2.25} />{t('navAppointments')}</a>
+          <a href={accountHref('profile')} onClick={() => selectView('profile')}><IconProfile strokeWidth={2.25} />{t('navProfile')}</a>
+          <button type="button" disabled={signingOut} onClick={() => void signOut()}><IconSignOut strokeWidth={2.25} />{t('authSignOut')}</button>
+          {signOutError && <p role="alert">{t('authErrGeneric')}</p>}
+        </div>
+      </div>
+    );
+  };
+  const language = (
+    <div className="lang-toggle" role="group" aria-label={t('langToggle')}>
+      <button type="button" aria-pressed={lang === 'th'} onClick={() => setLang('th')} lang="th">TH</button>
+      <button type="button" aria-pressed={lang === 'en'} onClick={() => setLang('en')} lang="en">EN</button>
+    </div>
+  );
+
+  return (
+    <header ref={header} className={`site-header ${fixed ? 'site-header--fixed' : ''}`}>
+      <div className="site-header__inner">
+        <a href="#/" className="site-header__brand" aria-label="Hook Menclub" onClick={closeMenus}><Wordmark size="sm" /></a>
+        <nav className="site-header__nav" aria-label={t('navMain')} onClick={closeMenus}>{links}</nav>
+        <div className="site-header__actions">
+          <div className="site-header__desktop-tools">
+            {account('desktop')}
+            {language}
+          </div>
+          <a href="#/book" className="hdr-book" aria-current={page === 'book' ? 'page' : undefined} onClick={closeMenus}>
+            <span>{t('navBookNow')}</span><IconArrow className="hdr-book__icon" />
+          </a>
+          <button ref={toggle} type="button" className="hdr-menu" aria-label={t(open ? 'navCloseMenu' : 'navOpenMenu')} aria-expanded={open} aria-controls="site-mobile-menu" onClick={() => { if (open) closeMenus(); else { setOpen(true); if (auth.user) setAccountOpen('mobile'); } }}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+              {open ? <path d="m6 6 12 12M18 6 6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div id="site-mobile-menu" className="site-header__mobile-menu" hidden={!open}>
+        <nav className="site-header__mobile-nav" aria-label={t('navMain')} onClick={() => { closeMenus(); toggle.current?.focus(); }}>{links}</nav>
+        <div className="site-header__mobile-tools">{language}{account('mobile')}</div>
       </div>
     </header>
   );
