@@ -40,6 +40,23 @@ const FACADE: { x: [number, number]; y: [number, number] }[] = [
 
 // Folded cladding. The high seam has a narrow crown and sloped returns;
 // two shallow stiffening ribs break up the wider painted pan between seams.
+// The cap projects farther over recessed channels than over raised ribs.
+// Resolve the contact band even when it falls below the sun shadow map resolution.
+const shadeRoofLip: THREE.MeshStandardMaterial['onBeforeCompile'] = shader => {
+  shader.vertexShader = 'varying vec2 vLip;\n' + shader.vertexShader.replace(
+    '#include <begin_vertex>',
+    `#include <begin_vertex>
+    vLip = vec2(${FACADE_HEIGHT.toFixed(3)} - position.y, .057 - position.z);`,
+  );
+  shader.fragmentShader = 'varying vec2 vLip;\n' + shader.fragmentShader.replace(
+    '#include <opaque_fragment>',
+    `float reach = .014 + 1.18 * vLip.y;
+    float shade = 1. - smoothstep(.12 * reach, reach + .5 * fwidth(vLip.x), vLip.x);
+    outgoingLight *= 1. - .59 * shade;
+    #include <opaque_fragment>`,
+  );
+};
+
 function FoldedCladding({ lower }: { lower?: THREE.MeshStandardMaterial }) {
   const kit = useKit();
   const geometry = useMemo(() => {
@@ -81,7 +98,7 @@ function FoldedCladding({ lower }: { lower?: THREE.MeshStandardMaterial }) {
   }, [kit, lower]);
   if (lower) return <mesh geometry={geometry} material={lower} receiveShadow />;
   return <mesh geometry={geometry} receiveShadow>
-    <meshStandardMaterial color="#c7b49e" vertexColors roughness={.64} metalness={.09} />
+    <meshStandardMaterial color="#c7b49e" onBeforeCompile={shadeRoofLip} vertexColors roughness={.64} metalness={.09} />
   </mesh>;
 }
 
