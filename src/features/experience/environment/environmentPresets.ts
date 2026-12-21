@@ -35,8 +35,8 @@ export const PRESETS: Record<PresetKey, EnvParams> = {
   daylight: {
     skyZenith: '#4c86c6', skyHorizon: '#bcd3e6', skyGround: '#a1abb0', sunGlow: '#fff2da', sunDisk: 1, horizonGlow: 0.15, haze: 0.22,
     cloudCover: 0.42, cloudLit: '#ffffff', cloudShade: '#8c9bab', cloudDark: 0.15,
-    sunColor: '#fff3e2', sunIntensity: 2.7, hemiSky: '#ffffff', hemiGround: '#8e8c88', hemiIntensity: 1.15,
-    envIntensity: 0.42, exposure: 0.95, fogColor: '#c9d6e0', fogNear: 28, fogFar: 70,
+    sunColor: '#fff1db', sunIntensity: 4.35, hemiSky: '#cde3ff', hemiGround: '#a19384', hemiIntensity: 0.83,
+    envIntensity: 0.31, exposure: 0.95, fogColor: '#c9d6e0', fogNear: 28, fogFar: 70,
     signGlow: 0, interiorBoost: 0.8, rain: 0, wet: 0, wind: 0.25,
   },
   golden: {
@@ -55,7 +55,7 @@ export const PRESETS: Record<PresetKey, EnvParams> = {
   },
   night: {
     skyZenith: '#070d20', skyHorizon: '#232c4a', skyGround: '#121724', sunGlow: '#3a3a5a', sunDisk: 0, horizonGlow: 0.25, haze: 0.3,
-    cloudCover: 0.25, cloudLit: '#3d4962', cloudShade: '#141b2c', cloudDark: 0.4,
+    cloudCover: 0.48, cloudLit: '#7485a7', cloudShade: '#303c57', cloudDark: 0.4,
     sunColor: '#7088c0', sunIntensity: 0.32, hemiSky: '#34456e', hemiGround: '#0e1018', hemiIntensity: 0.4,
     envIntensity: 0.14, exposure: 1.22, fogColor: '#10172a', fogNear: 18, fogFar: 58,
     signGlow: 1, interiorBoost: 1.1, rain: 0, wet: 0, wind: 0.2,

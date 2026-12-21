@@ -3,6 +3,17 @@
 .xp-stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
 .xp-canvas { position: absolute; inset: 0; }
 .xp-canvas canvas { display: block; touch-action: pan-y; }
+/* Temporary clean storefront view while the hero layout is under review. */
+.xp:not([data-inside]) :is(.xp-overlay, .xp-persist),
+.xh--still :is(.xh-copy--still, .xh-shade) { display: none; }
+.xp-stage--pending { background: #171716; }
+.xp-stage--pending .xp-canvas { opacity: 0; }
+.xp-stage--pending .xp-intro, .xp-stage--pending .xp-facts, .xp-stage--pending .xp-hint { color: #fff; }
+.xp-stage--pending .xp-intro__title .wordmark { filter: invert(1); }
+.xp-stage--pending .xp-intro .status-dot { border-color: #fff; }
+.xp-stage--pending .xp-intro .status-dot.is-open { background: #fff; }
+.xp-stage--pending .xp-intro__inner { background: transparent; }
+.xp-stage--pending .xp-hint__line, .xp-stage--pending .xp-hint__line::after { background: rgba(255,255,255,.7); }
 .xp-overlay { position: absolute; inset: 0; pointer-events: none; }
 .xp-scene { position: absolute; visibility: hidden; opacity: 0; will-change: opacity, transform; }
 .xp-scene a, .xp-scene button { pointer-events: inherit; }
@@ -191,9 +202,16 @@ html[lang='th'] .xp-mirror__title { line-height: 1.25; letter-spacing: 0; }
 
 /* Desktop/laptop: hide the large HOOK wordmark in the hero (the shop sign already shows it) */
 @media (min-width: 761px) { .xp-intro__title { display: none; } }
+@media (min-width: 761px) {
+  /* The closer storefront framing places the hero copy over the dark glazing. */
+  .xp-intro, .xp-intro .xp-facts { color: #f5f5f3; text-shadow: 0 1px 3px rgba(0,0,0,.85); }
+  .xp-intro .status-dot { border-color: #fff; }
+  .xp-intro .status-dot.is-open { background: #fff; }
+}
 
 /* After dusk the street is dark, so the hero copy that sits on the pavement switches to light ink. */
 html[data-xp-tone="dark"] .xp-intro { color: #f5f5f3; }
+html[data-xp-tone="dark"] .xp-intro__title .wordmark { filter: invert(1); }
 html[data-xp-tone="dark"] .xp-facts { color: #e8e8e6; }
 html[data-xp-tone="dark"] .xp-intro .status-dot { border-color: #f5f5f3; }
 html[data-xp-tone="dark"] .xp-intro .status-dot.is-open { background: #f5f5f3; }
@@ -218,4 +236,25 @@ html[data-xp-tone="dark"] .xp-hint__line::after { background: #f5f5f3; }
   .xp-pick__card { padding: 14px 14px 12px; }
   .xp-pick__list { max-height: 26vh; margin: 8px 0 10px; }
   .xp-pick__list label { padding: 6px 4px; font-size: .85rem; }
+}
+
+/* Keep the storefront visible above the caption on narrow screens. */
+.xp-intro .xp-intro__title {
+  display: block;
+  font-size: clamp(1.3rem, 2.4vw, 2.4rem);
+  line-height: 1.1;
+  letter-spacing: -.04em;
+}
+.xp-intro .xp-intro__tag { margin-top: .4rem; }
+@media (min-width: 761px) {
+  .xp-intro__inner {
+    background: radial-gradient(ellipse at 38% 59%, rgba(0,0,0,.74), rgba(0,0,0,.42) 38%, transparent 72%);
+    padding: 4rem;
+    margin: -4rem;
+  }
+  .xp-intro .xp-intro__tag { font-size: clamp(1rem, 1.28vw, 1.2rem); }
+}
+@media (max-width: 760px) {
+  .xp-intro .xp-intro__inner { border-radius: 8px; }
+  .xp-intro .xp-facts { margin-top: .6rem; }
 }

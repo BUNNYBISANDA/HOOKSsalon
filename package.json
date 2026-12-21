@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:portable": "tsc --noEmit && vite build --mode portable --outDir dist-portable",
     "typecheck": "tsc --noEmit",
     "test": "tsx tests/run.ts",
     "preview": "vite preview",

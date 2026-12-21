@@ -11,7 +11,7 @@ export function App() {
   const route = useRoute();
   const section = route.page === 'home' ? route.section : null;
   const firstRender = useRef(true);
-  // The signature intro plays on every full load/refresh; it lifts once the page behind it is usable.
+  // Expose booking and the photographic poster immediately on arrival.
   const [intro, setIntro] = useState(() => introEligible());
   const appReady = useAppReady();
   useEffect(() => { if (route.page !== 'home') setAppReady(true); }, [route.page]); // the shop reports its own readiness

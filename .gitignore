@@ -6,6 +6,8 @@ dist
 coverage
 .vite
 .cache
+.hook-tooling/
+.codex/config.toml
 *.tsbuildinfo
 
 # local environment (keep .env.example tracked)
@@ -32,3 +34,4 @@ npm-debug.log*
 
 .vercel
 .env*
+dist-portable

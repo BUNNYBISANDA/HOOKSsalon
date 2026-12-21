@@ -66,7 +66,7 @@ export function createCameraSampler(keys: CameraKey[], portrait: boolean) {
   // knots: every key at `at`; held keys repeat at `at + hold` with flat tangents
   const xs: number[] = [], yPos: number[] = [], yTgt: number[] = [], yFov: number[] = [], scale: number[] = [];
   keys.forEach((k, i) => {
-    const fov = k.fov ?? 42;
+    const fov = (portrait ? k.mobileFov : undefined) ?? k.fov ?? 42;
     const flat = k.hold ? 0 : 1 - (k.ease ?? 0.5);
     xs.push(k.at); yPos.push(sPos[i]); yTgt.push(sTgt[i]); yFov.push(fov); scale.push(flat);
     if (k.hold) { xs.push(k.at + k.hold); yPos.push(sPos[i]); yTgt.push(sTgt[i]); yFov.push(fov); scale.push(0); }

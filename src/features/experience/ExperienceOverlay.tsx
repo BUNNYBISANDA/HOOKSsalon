@@ -1,14 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { AsciiReveal } from 'ascii-reveal';
-import { MAPS_DIRECTIONS_URL, SHOP } from '@/shared/config/shop';
+import { SHOP } from '@/shared/config/shop';
 import { useLang } from '@/shared/i18n/LangContext';
-import { useConfig } from '@/services/data/hooks';
-import { fmtPrice } from '@/shared/lib/format';
 import { useNow } from '@/shared/lib/useNow';
 import { fmtTime } from '@/shared/lib/time';
-import { IconArrow, IconPin, IconStar } from '@/shared/components/Icons';
-import { Wordmark } from '@/shared/components/Wordmark';
+import { IconStar } from '@/shared/components/Icons';
 import { OVERLAYS, SCENES, fade } from './config/sceneTimeline';
 import type { Fade } from './config/sceneTimeline';
 import { jumpTo, onProgress } from './progress';
@@ -41,7 +37,6 @@ const intro = (el: HTMLElement, f: number) => {
   el.style.transform = `translate3d(0, ${(-(1 - f) * 40).toFixed(1)}px, 0) scale(${(1 + (1 - f) * 0.18).toFixed(3)})`;
   el.style.filter = f < 0.999 ? `blur(${((1 - f) * 8).toFixed(1)}px)` : '';
 };
-const lift = (el: HTMLElement, f: number) => { el.style.transform = `translate3d(0, ${((1 - f) * 22).toFixed(1)}px, 0)`; };
 
 /** Thin progress rail with scene markers; markers fly the camera to their scene. */
 function Rail() {
@@ -71,34 +66,8 @@ function Rail() {
 }
 
 
-/** Service choice beside the price screen. The selection is passed to the booking page as `?service=`. */
-function ServicePicker() {
-  const { t, serviceName } = useLang();
-  const cfg = useConfig();
-  const list = cfg?.services ?? [];
-  const [id, setId] = useState<string | null>(null);
-  const chosen = id ?? list[0]?.id ?? '';
-  return (
-    <div className="xp-pick__card">
-      <p className="xp-eyebrow">{t('servicesTitle')}</p>
-      <ul className="xp-pick__list" role="radiogroup" aria-label={t('servicesTitle')}>
-        {list.map((s) => (
-          <li key={s.id}>
-            <label className={chosen === s.id ? 'is-on' : ''}>
-              <input type="radio" name="xp-service" value={s.id} checked={chosen === s.id} onChange={() => setId(s.id)} />
-              <span className="xp-pick__name">{serviceName(s)}</span>
-              <span className="xp-pick__price">{fmtPrice(s.price, s.plus)}</span>
-            </label>
-          </li>
-        ))}
-      </ul>
-      <a className="btn btn--inverse btn--shine xp-pick__book" href={chosen ? `#/book?service=${encodeURIComponent(chosen)}` : '#/book'}>{t('ctaBookNow')} <IconArrow className="btn__icon" /></a>
-    </div>
-  );
-}
-
 export function ExperienceOverlay() {
-  const { t, lang } = useLang();
+  const { t } = useLang();
   const now = useNow();
   const open = now.minutes >= SHOP.openMin && now.minutes < SHOP.closeMin;
   const status = open
@@ -110,37 +79,18 @@ export function ExperienceOverlay() {
     <div className="xp-overlay">
       {/* 01 — outside */}
       <Scene range={OVERLAYS.intro} className="xp-intro" onFrame={intro}>
-        <AsciiReveal as="div" className="xp-intro__inner" preset="decode" duration="cinematic">
-          <h1 className="xp-intro__title"><Wordmark size="xl" /></h1>
+        <div className="xp-intro__inner">
+          <h1 className="xp-intro__title">HOOK MENCLUB</h1>
           <p className="xp-intro__tag">{t('tagline')}</p>
           <ul className="xp-facts">
             <li><span className={`status-dot ${open ? 'is-open' : ''}`} aria-hidden="true" />{status}</li>
             <li><IconStar className="hero__star" />{t('rating', { rating: SHOP.rating.toFixed(1), n: SHOP.reviewCount })}</li>
           </ul>
-        </AsciiReveal>
+        </div>
       </Scene>
       <Scene range={OVERLAYS.hint} className="xp-hint">
         <span>{t('expScroll')}</span>
         <span className="xp-hint__line" aria-hidden="true" />
-      </Scene>
-
-      {/* 03 — services: pick what you want on the screen, then Book (the choice is carried to the booking page) */}
-      <Scene range={OVERLAYS.services} className="xp-pick"><ServicePicker /></Scene>
-
-      {/* 07 — final: visit */}
-      <Scene range={OVERLAYS.final} className="xp-final" onFrame={lift}>
-        <p className="xp-eyebrow">{t('visitEyebrow')}</p>
-        <h2 className="xp-final__title">{t('visitTitle')}</h2>
-        <dl className="xp-final__grid">
-          <div><dt>{t('vHours')}</dt><dd>{t('hoursEveryDay', { open: fmtTime(SHOP.openMin), close: fmtTime(SHOP.closeMin) })}</dd></div>
-          <div><dt>{t('vAddress')}</dt><dd><address>{lang === 'th' ? SHOP.addressTh : SHOP.addressEn}</address></dd></div>
-          <div><dt>{t('vPhone')}</dt><dd><a href={`tel:${SHOP.phoneTel}`}>{SHOP.phoneDisplay}</a></dd></div>
-          <div><dt>{t('vLine')}</dt><dd><a href={SHOP.lineUrl} target="_blank" rel="noopener noreferrer">{SHOP.lineHandle}</a></dd></div>
-        </dl>
-        <div className="xp-actions">
-          <a className="btn btn--inverse btn--shine" href="#/book">{t('ctaBookNow')} <IconArrow className="btn__icon" /></a>
-          <a className="btn btn--outline-inverse" href={MAPS_DIRECTIONS_URL} target="_blank" rel="noopener noreferrer"><IconPin className="btn__icon" /> {t('directions')}</a>
-        </div>
       </Scene>
 
       <Rail />

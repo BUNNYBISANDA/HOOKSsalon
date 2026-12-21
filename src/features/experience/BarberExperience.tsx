@@ -32,6 +32,7 @@ export function BarberExperience({ section, onFail, onInView, onReady }: { secti
   const { t } = useLang();
   const track = useRef<HTMLElement>(null);
   const [active, setActive] = useState(true);
+  const [sceneReady, setSceneReady] = useState(false);
   const [mobile] = useState(() => isSmallDevice() || isPortrait());
 
   // Track length follows the viewport shape (portrait phones get a little more scroll per scene).
@@ -50,16 +51,20 @@ export function BarberExperience({ section, onFail, onInView, onReady }: { secti
   // ScrollController: scroll position → progress. Lenis writes native scroll on its own frame
   // loop, so listening to `scroll` keeps one authoritative value with no extra smoothing or loop.
   useEffect(() => {
-    let wasActive = true;
+    let wasInView = true;
+    let wasRendering = true;
     const update = () => {
       const el = track.current;
       if (!el) return;
       const r = el.getBoundingClientRect();
       const max = r.height - window.innerHeight;
       setProgress(clamp01(max > 0 ? -r.top / max : 0));
+      el.toggleAttribute('data-inside', progress.value >= 0.48);
       const inView = r.bottom > 0 && r.top < window.innerHeight;
       progress.inView = inView;
-      if (inView !== wasActive) { wasActive = inView; setActive(inView); onInViewRef.current?.(inView); }
+      if (inView !== wasInView) { wasInView = inView; onInViewRef.current?.(inView); }
+      const rendering = inView && document.visibilityState === 'visible';
+      if (rendering !== wasRendering) { wasRendering = rendering; setActive(rendering); }
     };
     resetProgress();
     update();
@@ -77,6 +82,7 @@ export function BarberExperience({ section, onFail, onInView, onReady }: { secti
     window.addEventListener('scroll', save, { passive: true });
     window.addEventListener('scroll', update, { passive: true });
     window.addEventListener('resize', update);
+    document.addEventListener('visibilitychange', update);
     setJumpHandler((p, instant) => {
       const el = track.current;
       if (!el) return;
@@ -93,6 +99,7 @@ export function BarberExperience({ section, onFail, onInView, onReady }: { secti
       clearTimeout(saveTimer);
       window.removeEventListener('scroll', update);
       window.removeEventListener('resize', update);
+      document.removeEventListener('visibilitychange', update);
       setJumpHandler(null);
     };
   }, []);
@@ -111,11 +118,11 @@ export function BarberExperience({ section, onFail, onInView, onReady }: { secti
       style={{ height: `${portraitTrack ? TRACK_VH.mobile : TRACK_VH.desktop}vh` }}
       aria-label={t('expWorldLabel')}
     >
-      <div className="xp-stage">
+      <div className={`xp-stage${sceneReady ? '' : ' xp-stage--pending'}`}>
         <div className="xp-canvas">
           <GLBoundary onError={onFail}>
             <Suspense fallback={null}>
-              <ExperienceCanvas active={active} mobile={mobile} onReady={() => { setAppReady(true); onReady?.(); }} />
+              <ExperienceCanvas active={active} mobile={mobile} onReady={() => { setSceneReady(true); setAppReady(true); onReady?.(); }} />
             </Suspense>
           </GLBoundary>
         </div>

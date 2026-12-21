@@ -15,12 +15,12 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /**
  * Scene orientation is art-directed, not surveyed: across the day the sun swings from the left of the
- * facade at sunrise, high and frontal at noon, to the right at sunset (±PHI_MAX° from the facade normal),
+ * facade at sunrise, high and angled at noon, to the right at sunset (±PHI_MAX° from the facade normal),
  * so golden hour rakes across the ribbed cladding like the art-direction board. Light and visible sun
  * always agree because both come from the same vector.
  */
 export const PHI_MAX = 100;
-const PHI_PRESET: Record<string, number> = { sunrise: -82, daylight: 18, golden: 84, blue: 96, night: 96, monsoon: 25 };
+const PHI_PRESET: Record<string, number> = { sunrise: -82, daylight: -56, golden: 84, blue: 96, night: 96, monsoon: 25 };
 
 export interface SolveResult { elevation: number; phi: number; morning: boolean; label: string }
 
@@ -39,6 +39,8 @@ export function solveEnvironment(out: EnvState, now: Date, weather: WeatherNow |
   let morning = date.getTime() < times.noon.getTime();
   const span = Math.max(1, times.sunset.getTime() - times.sunrise.getTime());
   let phi = -PHI_MAX + 2 * PHI_MAX * clamp((date.getTime() - times.sunrise.getTime()) / span);
+  // Offset the storefront from solar south while preserving dawn and dusk endpoints.
+  phi -= 56 * Math.cos(Math.PI * phi / (2 * PHI_MAX));
   let label = '';
 
   if (ov.preset !== 'auto') {

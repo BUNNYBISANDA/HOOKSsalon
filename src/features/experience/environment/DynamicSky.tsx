@@ -2,6 +2,9 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { env, type Quality } from './envStore';
+import skyUrl from '@/assets/materials/sky-upper.webp';
+
+import compactSkyUrl from '@/assets/materials/sky-compact.webp';
 
 const VERT = /* glsl */ `
 varying vec3 vDir;
@@ -12,42 +15,21 @@ void main() {
   gl_Position = vec4(p.xy, p.w * 0.99999, p.w);
 }`;
 
-/**
- * Procedural sky: a physically-motivated gradient with sun glow, plus two planar-projected cloud layers
- * (a high thin one and a low cumulus one). Clouds are lit by sampling the density a step toward the sun,
- * which gives bright sun-facing edges, grey undersides and silver linings without any ray marching.
- * Noise is procedural, so it never tiles or seams, and the dome is centred on the camera (infinitely far).
- */
+/** One drifting photographic sky, relit continuously with the weather and time of day. */
 const FRAG = /* glsl */ `
 varying vec3 vDir;
 uniform vec3 uSunDir;
 uniform vec3 uZenith, uHorizon, uGround, uSunGlow, uCloudLit, uCloudShade;
 uniform float uSunDisk, uHorizonGlow, uHaze, uCover, uDark, uTime;
 uniform vec2 uDrift;
+uniform sampler2D uSky;
+uniform float uPhoto;
 
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vnoise(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
-float fbm(vec2 p) {
-  float a = 0.5, s = 0.0;
-  mat2 r = mat2(1.6, 1.2, -1.2, 1.6);
-  for (int i = 0; i < OCT; i++) { s += a * vnoise(p); p = r * p + 7.1; a *= 0.5; }
-  return s;
-}
-
-// Cloud density 0..1 at a projected sky position. 'cover' moves the threshold: 0 = clear, 1 = overcast.
-float density(vec2 p, float cover, float sharp) {
-  vec2 q = p + vnoise(p * 0.7 + 3.1) * 0.6;              // domain warp: breaks up regular blobs
-  float billow = 1.0 - abs(2.0 * vnoise(q * 0.9) - 1.0);  // puffy ridges give cauliflower edges
-  float banks = fbm(p * 0.3 + 11.0);                     // large-scale cloud banks and clear gaps
-  float base = fbm(q) * 0.62 + billow * 0.22 + banks * 0.45;
-  float th = mix(0.95, 0.40, cover);
-  float soft = mix(sharp, 0.55, smoothstep(0.6, 1.0, cover)); // overcast: gradual thickness changes, not hard-edged puffs
-  return smoothstep(th, th + soft, base);
-}
-
 void main() {
   vec3 dir = normalize(vDir);
   float h = dir.y;
@@ -68,45 +50,62 @@ void main() {
 
   float aboveHorizon = smoothstep(0.0, 0.06, h);
   float cloudA = 0.0;
-
-#if LAYERS > 0
-  if (h > 0.0) {
-    float fade = smoothstep(0.015, 0.2, h);
-    vec2 so = normalize(uSunDir.xz + 1e-4) * mix(0.16, 0.30, clamp(uSunDir.y, 0.0, 1.0));
-
-    // High, thin layer (drifts a little slower, stretched along the wind)
-    #if LAYERS > 1
-    {
-      vec2 p = dir.xz / (h + 0.10) * vec2(0.55, 1.05) + uDrift * 0.55 + 20.0;
-      float d = density(p, uCover * 0.65, 0.3) * 0.5;
-      float ds = density(p + so * 0.5, uCover * 0.65, 0.3) * 0.5;
-      vec3 c = mix(uCloudLit, uCloudShade, clamp(ds * 1.2, 0.0, 1.0) * 0.55);
-      c = mix(c, uHorizon, (1.0 - smoothstep(0.0, 0.4, h)) * 0.55);
-      float a = d * fade;
-      col = mix(col, c, a);
-      cloudA = max(cloudA, a * 0.5);
-    }
-    #endif
-
-    // Low cumulus layer
-    {
-      vec2 p = dir.xz / (h + 0.075) * 1.25 + uDrift;
-      float d = density(p, uCover, 0.17);
-      float ds = density(p + so * 0.45, uCover, 0.17);
-      // Density falling toward the sun = a sun-facing edge (bright); rising = cloud body behind it (shaded).
-      float shade = 0.38 + (ds - d) * 3.2 + d * 0.3 + uDark * d * 0.55;
-      shade += (0.5 - vnoise(p * 1.1 + 9.0)) * 0.85 * uDark * d;     // layered greys inside storm cloud
-      shade = clamp(shade, 0.0, 1.0);
-      vec3 c = mix(uCloudLit, uCloudShade, shade);
-      float rim = clamp((1.0 - d) * d * 4.0, 0.0, 1.0);                      // thin edges catch light
-      c += uCloudLit * pow(max(mu, 0.0), 5.0) * rim * 0.9 * (1.0 - uDark);   // silver lining
-      c = mix(c, uHorizon, (1.0 - smoothstep(0.0, 0.45, h)) * (0.3 + uHaze * 0.55)); // aerial perspective
-      float a = d * fade;
-      col = mix(col, c, a);
-      cloudA = max(cloudA, a);
-    }
+  #if LAYERS > 0
+  if (uPhoto > 0.0 && h > 0.0) {
+    // Upper hemisphere of a 360 by 180 degree panorama, cropped at the horizon.
+    vec2 uv = vec2(.127 + atan(dir.x, -dir.z) / 6.2831853,
+                   asin(clamp(h, 0., 1.)) / 1.5707963);
+    // Advect the panorama in longitude. Use continuous sky directions for
+    // small, rolling changes along the cloud edges, including across the seam.
+    float travel = uDrift.x;
+    uv.x += travel * .024;
+    vec2 flow = dir.xz * 9. + vec2(travel * 2.4, -travel * 1.7);
+    vec2 eddy = vec2(vnoise(flow), vnoise(flow.yx + 13.)) - .5;
+    uv += eddy * vec2(.0024, .006) * smoothstep(.02, .24, h) * (1. - smoothstep(.8, 1., h));
+    vec3 photo = texture2D(uSky, uv).rgb;
+    // Recover cloud coverage from the panorama's neutral highlights. Keep the
+    // same silhouettes and motion when the light or weather changes.
+    float neutral = photo.r / max(.001, photo.b);
+    float veil = smoothstep(.55, 1., uCover);
+    float daylight = smoothstep(.08, .35, uSunDir.y) * (1. - veil);
+    float detail = smoothstep(.14, .92, photo.g);
+    float mask = smoothstep(.29, .82, neutral) * smoothstep(.12, .38, photo.b);
+    cloudA = mix(mask, 1., .72 * veil);
+    vec3 cloud = mix(uCloudShade, uCloudLit, detail * (1. - .32 * uDark));
+    cloud *= mix(.78, 1., smoothstep(-.28, -.04, uSunDir.y));
+    // Scattered sky light softens the transition at thin cloud edges.
+    cloud = mix(col, cloud, .5 + .5 * detail);
+    vec3 relit = mix(col, cloud, cloudA);
+    // Match the pale blue near the fascia and deeper blue overhead in the
+    // daytime storefront reference. Preserve photographic cloud contours.
+    float lowerSky = 1. - smoothstep(.10, .47, h);
+    vec3 blue = mix(vec3(.195,.355,.61), vec3(.37,.59,.88), lowerSky);
+    vec3 sunlit = mix(vec3(.61,.75,.91), vec3(1.,.99,1.), smoothstep(.32,.76,photo.g));
+    vec3 clearDay = mix(blue, sunlit, smoothstep(.16,.64,photo.g))
+                  + (photo.g - .21) * vec3(.23,.20,.13);
+    col = mix(col, mix(relit, mix(photo * vec3(.64,.86,1.06) + vec3(.012,.035,.075), clearDay, smoothstep(.26,.55,uSunDir.y)), daylight), smoothstep(0., .09, h));
   }
-#endif
+  #endif
+  // Stable world-direction stars. Fade in at dusk and let the drifting
+  // cloud layers hide them; the sky remains one draw call.
+  float night = 1.0 - smoothstep(-0.25, -0.07, uSunDir.y);
+  if (night > 0.001 && h > 0.0) {
+    vec2 starUV = vec2(atan(dir.x, dir.z), asin(clamp(h, -1.0, 1.0))) * 75.0;
+    vec2 cell = floor(starUV);
+    float seed = hash(cell + 91.3);
+    vec2 center = vec2(hash(cell + 13.7), hash(cell + 47.2)) * 0.64 + 0.18;
+    float dist = length(fract(starUV) - center);
+    float size = mix(0.032, 0.095, hash(cell + 67.2));
+    // Longitude jumps by 2? at the panorama seam. Measure the pixel
+    // footprint on the continuous unit circle so a star cannot fill a column.
+    vec2 bearing = normalize(dir.xz);
+    float angularWidth = length(dFdx(bearing)) + length(dFdy(bearing));
+    float aa = min(.25, max(75.0 * angularWidth, fwidth(starUV.y)) * .65);
+    float star = (1.0 - smoothstep(size, size + aa, dist)) * step(0.964, seed);
+    float brightness = mix(0.16, 0.72, hash(cell + 28.1));
+    col += vec3(0.72, 0.82, 1.0) * star * brightness * night
+      * smoothstep(0.025, 0.15, h) * pow(1.0 - cloudA, 3.0);
+  }
 
   // Sun disk, hidden behind cloud and below the horizon
   float disk = smoothstep(0.99990, 0.99996, mu) * uSunDisk * aboveHorizon * (1.0 - cloudA * 0.92);
@@ -120,19 +119,13 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-export interface SkyOptions { octaves: number; layers: number }
-export const SKY_BY_QUALITY: Record<Quality, SkyOptions> = {
-  high: { octaves: 5, layers: 2 },
-  medium: { octaves: 4, layers: 1 },
-  low: { octaves: 3, layers: 1 },
-};
-
-export function createSkyMaterial(o: SkyOptions) {
+export function createSkyMaterial(showClouds: boolean) {
   return new THREE.ShaderMaterial({
     vertexShader: VERT,
     fragmentShader: FRAG,
-    defines: { OCT: o.octaves, LAYERS: o.layers },
+    defines: { LAYERS: showClouds ? 1 : 0 },
     uniforms: {
+      uSky: { value: null }, uPhoto: { value: 0 },
       uSunDir: { value: new THREE.Vector3(0, 1, 0) },
       uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uGround: { value: new THREE.Color() },
       uSunGlow: { value: new THREE.Color() }, uCloudLit: { value: new THREE.Color() }, uCloudShade: { value: new THREE.Color() },
@@ -159,8 +152,14 @@ export function syncSky(m: THREE.ShaderMaterial) {
 
 export function DynamicSky({ quality }: { quality: Quality }) {
   const mesh = useRef<THREE.Mesh>(null);
-  const material = useMemo(() => createSkyMaterial(SKY_BY_QUALITY[quality]), [quality]);
-  useEffect(() => () => material.dispose(), [material]);
+  const material = useMemo(() => createSkyMaterial(true), []);
+  useEffect(() => {
+    const sky = new THREE.TextureLoader().load(quality === 'high' ? skyUrl : compactSkyUrl, () => { material.uniforms.uPhoto.value = 1; });
+    sky.colorSpace = THREE.SRGBColorSpace;
+    sky.wrapS = THREE.RepeatWrapping;
+    material.uniforms.uSky.value = sky;
+    return () => { sky.dispose(); material.dispose(); };
+  }, [material, quality]);
   useFrame(({ camera }) => {
     if (!mesh.current) return;
     mesh.current.position.copy(camera.position);
