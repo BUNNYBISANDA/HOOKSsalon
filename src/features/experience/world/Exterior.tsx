@@ -8,6 +8,7 @@ import { env } from '../environment/envStore';
 import type { V3 } from '../config/cameraPath';
 import { Box, ContactBlob, Cyl, Instances } from './parts';
 import { useKit } from './kit';
+import { DoorFrame } from './EntranceDoor';
 import { StorefrontGlazing } from './StorefrontGlazing';
 import { ExteriorVegetation } from './ExteriorVegetation';
 import { DOWNLIGHTS, CANOPY_RISE, STOREFRONT, TROUGH_CENTER, TROUGH_WIDTH, BLADE_SIGN, ENTRANCE_CACTUS } from './storefrontLayout';
@@ -105,13 +106,18 @@ function FoldedCladding({ lower }: { lower?: THREE.MeshStandardMaterial }) {
 const SLATS: [V3, V3, number?][] = Array.from({ length: Math.floor(BUILDING_WIDTH / 0.15) }, (_, i) => [[-BUILDING_HALF_WIDTH + 0.075 + i * 0.15, 3.305 + CANOPY_RISE, 1.12], [0.045, 0.06, 2.25]]);
 
 const RIGHT_NEIGHBOR_CENTER = STOREFRONT.right + 4;
-const NEIGHBOR_CENTERS = [-17.5, -6.45, RIGHT_NEIGHBOR_CENTER, 17.5];
+const SIDE_DOORS = [-6.45, RIGHT_NEIGHBOR_CENTER];
+const NEIGHBOR_CENTERS = [-17.5, ...SIDE_DOORS, 17.5];
 const PANE_PITCH = 1.6;
 const DIVIDER = 0.09;
 // The four panes need five full-width rails, including the two jambs.
 const NEIGHBOR_FRAMES: [V3, V3][] = NEIGHBOR_CENTERS.map(x => [[x, 1.38, 0.065], [4 * PANE_PITCH + DIVIDER, 2.6, 0.09]]);
 const NEIGHBOR_PANES: [V3, V3][] = NEIGHBOR_CENTERS.flatMap(center =>
-  [-1.5, -0.5, 0.5, 1.5].map((offset): [V3, V3] => [[center + offset * PANE_PITCH, 1.38, 0.117], [PANE_PITCH - DIVIDER, 2.44, 1]]),
+  [-1.5, -0.5, 0.5, 1.5].map((offset): [V3, V3] => {
+    const door = offset === -.5 && SIDE_DOORS.includes(center);
+    return [[center + offset * PANE_PITCH, door ? 1.35 : 1.38, .117],
+      [PANE_PITCH - DIVIDER, door ? 2.55 : 2.44, 1]];
+  }),
 );
 const LIT_NEIGHBOR_PANES = NEIGHBOR_PANES.filter((_, i) => i % 4 === 1 || i % 4 === 2);
 const DARK_NEIGHBOR_PANES = NEIGHBOR_PANES.filter((_, i) => i % 4 === 0 || i % 4 === 3);
@@ -372,8 +378,12 @@ export function Exterior() {
       <Instances geometry={geo.box} material={mats.blackSatin} items={NEIGHBOR_FRAMES} />
       <Instances geometry={geo.plane} material={mats.upperGlass} items={DARK_NEIGHBOR_PANES} cast={false} />
       <Instances geometry={geo.plane} material={mats.neighborGlass} items={LIT_NEIGHBOR_PANES} cast={false} />
-      <Box size={[0.035, 0.32, 0.04]} mat={mats.brushed} position={[-6.63, 1.28, 0.152]} cast={false} />
-      <Box size={[0.035, 0.32, 0.04]} mat={mats.brushed} position={[RIGHT_NEIGHBOR_CENTER - 0.18, 1.28, 0.152]} cast={false} />
+      {SIDE_DOORS.map(x => (
+        <group key={x} position={[x - PANE_PITCH, 0, .132]}>
+          <DoorFrame width={PANE_PITCH} />
+          <Box size={[PANE_PITCH, .015, .18]} mat={mats.brushed} position={[PANE_PITCH / 2, .008, 0]} />
+        </group>
+      ))}
     </group>
   );
 }
