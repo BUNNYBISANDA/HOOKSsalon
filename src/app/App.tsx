@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
-import { AdminApp } from '@/features/admin/AdminApp';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { AuthPage } from '@/features/auth';
 import { PublicSite } from '@/features/website/PublicSite';
 import { BrandIntro, PageTransition, introEligible, setAppReady, useAppReady } from '@/features/brandIntro';
 import { getHashParam, useRoute } from './router';
+
+// The staff workspace is only needed by staff: keep it out of the public site's first load.
+const AdminApp = lazy(() => import('@/features/admin/AdminApp').then((m) => ({ default: m.AdminApp })));
 
 export function App() {
   const route = useRoute();
@@ -26,7 +28,7 @@ export function App() {
     if (!initial) window.scrollTo(0, 0);
   }, [route.page, section]);
 
-  const content = route.page === 'admin' ? <AdminApp />
+  const content = route.page === 'admin' ? <Suspense fallback={null}><AdminApp /></Suspense>
     : route.page === 'login' ? <AuthPage next={getHashParam('next')} />
     : <PublicSite page={route.page} />;
   return (

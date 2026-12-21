@@ -6,8 +6,12 @@ import { useAuth } from '@/services/auth';
 import { runReminderTick } from '@/services/automation/tick';
 import { useLang } from '@/shared/i18n/LangContext';
 import { Wordmark } from '@/shared/components/Wordmark';
+import { Overview } from './Overview';
 import { Schedule } from './Schedule';
 import { Settings } from './Settings';
+import { Shell } from './Shell';
+import type { Page } from './Shell';
+import { useSidebarCollapsed, useTheme } from './prefs';
 
 const SESSION_KEY = 'hook.v1.admin';
 
@@ -51,13 +55,16 @@ function NotStaff({ who }: { who: string }) {
 }
 
 export function AdminApp() {
-  const { t, lang, setLang } = useLang();
+  const { t } = useLang();
   const auth = useAuth();
+  const [theme, toggleTheme] = useTheme();
+  const [collapsed, toggleCollapsed] = useSidebarCollapsed();
   // Demo: the PIN gate. With Supabase: only signed-in users listed in public.staff get in.
   const [pinOk, setPinOk] = useState(() => sessionStorage.getItem(SESSION_KEY) === '1');
   const authed = auth.demo ? pinOk : auth.staffRole !== null;
   const setAuthed = setPinOk;
-  const [tab, setTab] = useState<'schedule' | 'settings'>('schedule');
+  const [page, setPage] = useState<Page>('overview');
+  const [focus, setFocus] = useState<{ id: string | null; n: number }>({ id: null, n: 0 });
 
   useEffect(() => { document.title = `${t('adminTitle')} · Hook Menclub`; }, [t]);
 
@@ -76,24 +83,21 @@ export function AdminApp() {
     if (auth.staffRole === null) return <NotStaff who={auth.user.email ?? auth.user.phone ?? ''} />;
   }
 
+  const email = auth.user?.email ?? null;
+  // Demo mode has no staff identity (its "user" is a sample customer), so no name is shown there.
+  const name = auth.demo ? null : auth.user?.name ?? auth.profile?.name ?? (email ? email.split('@')[0] : null);
+  const initials = name ? name.trim().split(/\s+/).slice(0, 2).map((w) => Array.from(w)[0]?.toUpperCase() ?? '').join('') : 'HK';
+  const leave = () => { sessionStorage.removeItem(SESSION_KEY); setAuthed(false); if (!auth.demo) void auth.backend.signOut(); };
+  const openSchedule = (id?: string) => { setFocus((f) => ({ id: id ?? null, n: f.n + 1 })); setPage('schedule'); };
+
   return (
-    <div className="admin">
-      <header className="admin__bar">
-        <div className="admin__bar-inner">
-          <div className="admin__title"><Wordmark size="sm" /><span>{t('adminTitle')}</span></div>
-          <div className="tabs" role="tablist">
-            <button role="tab" aria-selected={tab === 'schedule'} onClick={() => setTab('schedule')}>{t('tabSchedule')}</button>
-            <button role="tab" aria-selected={tab === 'settings'} onClick={() => setTab('settings')}>{t('tabSettings')}</button>
-          </div>
-          <div className="lang-toggle" role="group" aria-label={t('langToggle')}>
-            <button type="button" aria-pressed={lang === 'th'} onClick={() => setLang('th')}>TH</button>
-            <button type="button" aria-pressed={lang === 'en'} onClick={() => setLang('en')}>EN</button>
-          </div>
-          <a className="btn btn--ghost btn--sm" href="#/">{t('backToSite')}</a>
-          <button type="button" className="btn btn--ghost btn--sm" onClick={() => { sessionStorage.removeItem(SESSION_KEY); setAuthed(false); if (!auth.demo) void auth.backend.signOut(); }}>{auth.demo ? t('lock') : t('authSignOut')}</button>
-        </div>
-      </header>
-      <main className="admin__wrap">{tab === 'schedule' ? <Schedule /> : <Settings isOwner={auth.demo || auth.staffRole === 'owner'} />}</main>
+    <div className="adm" data-theme={theme}>
+      <Shell page={page} onPage={setPage} theme={theme} onToggleTheme={toggleTheme} collapsed={collapsed}
+        onToggleCollapsed={toggleCollapsed} initials={initials || 'HK'} demo={auth.demo} onLeave={leave}>
+        {page === 'overview' && <Overview name={name} onOpenSchedule={openSchedule} />}
+        {page === 'schedule' && <Schedule key={focus.n} initialOpenId={focus.id} />}
+        {page === 'settings' && <Settings isOwner={auth.demo || auth.staffRole === 'owner'} />}
+      </Shell>
     </div>
   );
 }

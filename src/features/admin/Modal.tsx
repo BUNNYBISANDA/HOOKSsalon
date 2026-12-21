@@ -9,7 +9,8 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   useEffect(() => {
     const d = ref.current;
     if (d && !d.open) d.showModal();
-    return () => d?.close();
+    // No close() on cleanup: unmounting removes the dialog, and in dev StrictMode's extra cleanup would fire
+    // a "close" event that immediately dismissed the freshly opened dialog.
   }, []);
   return (
     <dialog

@@ -13,13 +13,13 @@ import { BookingModal, STATUSES } from './BookingModal';
 const ROW_H = 44;
 const toY = (min: number) => ((min - OPEN_MIN) / STEP_MIN) * ROW_H;
 
-export function Schedule() {
+export function Schedule({ initialOpenId = null }: { initialOpenId?: string | null }) {
   const { t, lang, serviceName, barberName } = useLang();
   const now = useNow();
   const cfg = useConfig();
   const [date, setDate] = useState(() => now.date);
   const list = useBookings(date);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(initialOpenId);
   const [adding, setAdding] = useState<{ stationId: number; startMin: number } | null>(null);
 
   const active = useMemo(() => (list ?? []).filter((b) => b.status !== 'cancelled'), [list]);
@@ -45,22 +45,11 @@ export function Schedule() {
         <h2 className="day-nav__label" aria-live="polite">{fmtDateLong(date, lang)}</h2>
       </div>
 
-      <div className="stats">
-        <div className="stat">
-          <div className="stat__label">{t('sumBookings')}</div>
-          <div className="stat__value">{active.length}</div>
-          {cancelled > 0 && <div className="stat__sub">{t('sumCancelled', { n: cancelled })}</div>}
-        </div>
-        <div className="stat">
-          <div className="stat__label">{t('sumRevenue')}</div>
-          <div className="stat__value">฿{fmtPrice(revenue)}</div>
-        </div>
-        <div className="stat">
-          <div className="stat__label">{t('sumNext')}</div>
-          <div className="stat__value">{next ? fmtTime(next.startMin) : t('sumNone')}</div>
-          {next && <div className="stat__sub">{next.customerName} · {t('station', { n: next.stationId })}</div>}
-        </div>
-      </div>
+      <p className="sched__summary" aria-live="polite">
+        <b>{active.length}</b> {t('sumBookings')} · <b>฿{fmtPrice(revenue)}</b>
+        {cancelled > 0 && <> · {t('sumCancelled', { n: cancelled })}</>}
+        {next && <> · {t('sumNext')} <b>{fmtTime(next.startMin)}</b> {next.customerName}</>}
+      </p>
 
       <div className="sched" style={{ ['--row-h' as string]: `${ROW_H}px` }}>
         <div className="sched__inner">

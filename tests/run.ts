@@ -510,4 +510,31 @@ await test('intro: phases happen in story order (snip → rotate → rings → H
   assert.ok(d(T.snipClosed) < d(0.5) * 0.35 && d(T.snip[1] + 0.05) > d(T.snipClosed) * 2.5);
 });
 
+await test('admin overview KPIs: only real data, no-shows and cancellations excluded from revenue, next = first unfinished', async () => {
+  const { dayKpis, greetingPart } = await import('@/features/admin/kpi');
+  const mk = (id: string, start: number, end: number, status: string, price: number, station = 1) =>
+    ({ id, code: id, serviceId: 'cut', stationId: station, barberId: null, date: '2026-12-21', startMin: start, endMin: end, price, customerName: id, phone: '', note: '', status, source: 'walk-in', createdAt: '', remindersSent: [] }) as never;
+  const list = [
+    mk('a', 11 * 60, 11 * 60 + 30, 'done', 350),
+    mk('b', 12 * 60, 12 * 60 + 30, 'arrived', 400),
+    mk('c', 13 * 60, 13 * 60 + 30, 'confirmed', 450, 2),
+    mk('d', 14 * 60, 14 * 60 + 30, 'no-show', 300),
+    mk('e', 15 * 60, 15 * 60 + 30, 'cancelled', 999),
+  ];
+  const k = dayKpis(list, 12 * 60 + 10, true, false);
+  assert.equal(k.bookings, 4);
+  assert.equal(k.cancelled, 1);
+  assert.equal(k.estimatedRevenue, 350 + 400 + 450);
+  assert.equal(k.completed, 1);
+  assert.equal(k.remaining, 2);
+  assert.equal(k.next?.id, 'b');
+  assert.equal(dayKpis(list, 12 * 60 + 40, true, false).next?.id, 'c');
+  assert.equal(dayKpis(list, 20 * 60, true, false).next, null);
+  assert.equal(dayKpis([], 600, true, false).estimatedRevenue, 0);
+  assert.equal(k.perHour.reduce((n, h) => n + h.count, 0), 4);
+  assert.equal(greetingPart(9 * 60), 'morning');
+  assert.equal(greetingPart(12 * 60), 'afternoon');
+  assert.equal(greetingPart(17 * 60), 'evening');
+});
+
 console.log(`\n${passed} passed${process.exitCode ? ', some FAILED' : ''}`);
