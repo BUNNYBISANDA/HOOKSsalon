@@ -51,9 +51,11 @@ const shadeRoofLip: THREE.MeshStandardMaterial['onBeforeCompile'] = shader => {
   );
   shader.fragmentShader = 'varying vec2 vLip;\n' + shader.fragmentShader.replace(
     '#include <opaque_fragment>',
-    `float reach = .014 + 1.18 * vLip.y;
-    float shade = 1. - smoothstep(.12 * reach, reach + .5 * fwidth(vLip.x), vLip.x);
-    outgoingLight *= 1. - .59 * shade;
+    `float reach = .028 + 1.3 * vLip.y;
+    float feather = .008 + .5 * fwidth(vLip.x);
+    float overhang = 1. - smoothstep(reach - feather, reach + feather, vLip.x);
+    float contact = 1. - smoothstep(0., .027, vLip.x);
+    outgoingLight *= (1. - .32 * overhang) * (1. - .42 * contact);
     #include <opaque_fragment>`,
   );
 };
