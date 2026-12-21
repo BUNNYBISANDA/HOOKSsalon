@@ -19,7 +19,7 @@ const BUILDING_WIDTH = BUILDING_HALF_WIDTH * 2;
 const FACADE_HEIGHT = 4.5;
 // Keep the rear edge fixed and extend the front past the rib crowns (z = .048).
 const CAP_BACK = -.357;
-const CAP_FRONT = .076;
+const CAP_FRONT = .128;
 
 // Center over the complete storefront opening; retain the fitted sign dimensions.
 const FASCIA_FRONT = 2.29 + .09 / 2;
