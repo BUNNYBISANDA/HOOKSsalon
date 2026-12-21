@@ -109,15 +109,32 @@ const RIGHT_NEIGHBOR_CENTER = STOREFRONT.right + 4;
 const SIDE_DOORS = [-6.45, RIGHT_NEIGHBOR_CENTER];
 const NEIGHBOR_CENTERS = [-17.5, ...SIDE_DOORS, 17.5];
 const PANE_PITCH = 1.6;
-const DIVIDER = 0.09;
-// The four panes need five full-width rails, including the two jambs.
-const NEIGHBOR_FRAMES: [V3, V3][] = NEIGHBOR_CENTERS.map(x => [[x, 1.38, 0.065], [4 * PANE_PITCH + DIVIDER, 2.6, 0.09]]);
+const DIVIDER = STOREFRONT.frameWidth;
+const SIDE_HEIGHT = STOREFRONT.top - STOREFRONT.bottom;
+const SIDE_MID = STOREFRONT.bottom + SIDE_HEIGHT / 2;
+const SIDE_FRAME_Z = .09;
+// Use the shop's full-height jambs and continuous header. Only the door
+// opening trades its floor rail for the brushed threshold and leaf.
+const NEIGHBOR_FRAMES: [V3, V3][] = NEIGHBOR_CENTERS.flatMap(x => {
+  const frames: [V3, V3][] = [];
+  for (let i = -2; i <= 2; i++) {
+    const axis = x + i * PANE_PITCH;
+    frames.push([[axis, SIDE_MID, SIDE_FRAME_Z], [DIVIDER, SIDE_HEIGHT, .13]]);
+    if (i === 2) continue;
+    const mid = axis + PANE_PITCH / 2;
+    const rail: V3 = [PANE_PITCH - DIVIDER, DIVIDER, .13];
+    frames.push([[mid, STOREFRONT.top - DIVIDER / 2, SIDE_FRAME_Z], rail]);
+    if (i !== -1 || !SIDE_DOORS.includes(x)) {
+      frames.push([[mid, STOREFRONT.bottom + DIVIDER / 2, SIDE_FRAME_Z], rail]);
+    }
+  }
+  return frames;
+});
 const NEIGHBOR_PANES: [V3, V3][] = NEIGHBOR_CENTERS.flatMap(center =>
-  [-1.5, -0.5, 0.5, 1.5].map((offset): [V3, V3] => {
-    const door = offset === -.5 && SIDE_DOORS.includes(center);
-    return [[center + offset * PANE_PITCH, door ? 1.35 : 1.38, .117],
-      [PANE_PITCH - DIVIDER, door ? 2.55 : 2.44, 1]];
-  }),
+  [-1.5, -.5, .5, 1.5].map((offset): [V3, V3] => [
+    [center + offset * PANE_PITCH, SIDE_MID, SIDE_FRAME_Z - .015],
+    [PANE_PITCH, SIDE_HEIGHT - DIVIDER, 1],
+  ]),
 );
 const LIT_NEIGHBOR_PANES = NEIGHBOR_PANES.filter((_, i) => i % 4 === 1 || i % 4 === 2);
 const DARK_NEIGHBOR_PANES = NEIGHBOR_PANES.filter((_, i) => i % 4 === 0 || i % 4 === 3);
@@ -379,7 +396,7 @@ export function Exterior() {
       <Instances geometry={geo.plane} material={mats.upperGlass} items={DARK_NEIGHBOR_PANES} cast={false} />
       <Instances geometry={geo.plane} material={mats.neighborGlass} items={LIT_NEIGHBOR_PANES} cast={false} />
       {SIDE_DOORS.map(x => (
-        <group key={x} position={[x - PANE_PITCH, 0, .132]}>
+        <group key={x} position={[x - PANE_PITCH, STOREFRONT.bottom, SIDE_FRAME_Z + .033]}>
           <DoorFrame width={PANE_PITCH} />
           <Box size={[PANE_PITCH, .015, .18]} mat={mats.brushed} position={[PANE_PITCH / 2, .008, 0]} />
         </group>
