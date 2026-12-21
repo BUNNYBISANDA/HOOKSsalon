@@ -2,3 +2,8 @@
 .env
 node_modules
 tests
+.hook-tooling
+.agents
+.codex
+docs/production
+AGENTS.md

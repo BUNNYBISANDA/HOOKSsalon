@@ -37,7 +37,8 @@ export function CameraRig() {
     const usePointer = debugFlags.parallax && !coarsePointer;
     tmp.goal.set(usePointer ? state.pointer.x : 0, usePointer ? state.pointer.y : 0);
     tmp.pointer.lerp(tmp.goal, 1 - Math.exp(-Math.min(delta, 0.1) * 3));
-    const amp = THREE.MathUtils.lerp(PARALLAX.outside, PARALLAX.inside, ramp(p, LIGHT_BLEND.start, LIGHT_BLEND.end));
+    const amp = THREE.MathUtils.lerp(PARALLAX.outside, PARALLAX.inside, ramp(p, LIGHT_BLEND.start, LIGHT_BLEND.end))
+      * ramp(p, CAMERA_KEYS[0].hold ?? 0, CAMERA_KEYS[1].at);
     tmp.dir.subVectors(tmp.target, tmp.pos).normalize();
     tmp.right.crossVectors(tmp.dir, UP).normalize();
     tmp.up.crossVectors(tmp.right, tmp.dir);

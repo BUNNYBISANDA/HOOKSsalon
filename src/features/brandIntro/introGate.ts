@@ -1,8 +1,9 @@
 import { parseHash } from '@/app/router';
 
-/** The intro plays on EVERY full load / refresh of the website (staff admin excepted). */
+/** Home and booking must be usable during loading. */
 export function introEligible(): boolean {
-  return parseHash(window.location.hash).page !== 'admin';
+  const page = parseHash(window.location.hash).page;
+  return !['home', 'admin', 'book', 'login'].includes(page);
 }
 
 // not playing → release the pre-paint black background set in index.html

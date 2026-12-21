@@ -6,7 +6,7 @@ The demo needs no backend: data lives in the browser's localStorage behind a sto
 
 ## Technology
 
-- **React 19 + TypeScript**, built with **Vite**. The production build is a single self-contained `dist/index.html`.
+- **React 19 + TypeScript**, built with **Vite**. The hosted production build uses independently loaded chunks. A portable self-contained build is also available.
 - **three.js** via `@react-three/fiber` for the 3D walkthrough; **Lenis** for smooth scrolling.
 - Plain CSS (no framework), Inter + Noto Sans Thai variable fonts.
 - **Supabase** (Postgres + Deno Edge Functions) as the production backend (prepared, not yet connected).
@@ -25,7 +25,8 @@ npm run dev                  # http://localhost:5173
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Dev server with hot reload |
-| `npm run build` | Type-check, then build `dist/index.html` (JS, CSS and fonts inlined; opens by double-click) |
+| `npm run build` | Type-check and build the hosted site in `dist/`, with lazy 3D loading |
+| `npm run build:portable` | Build the double-clickable single-file variant in `dist-portable/` |
 | `npm run preview` | Serve the production build locally |
 | `npm run typecheck` | TypeScript only |
 | `npm test` | Booking rules, reminders, phone/time helpers and 3D camera-path checks (`tests/run.ts`) |

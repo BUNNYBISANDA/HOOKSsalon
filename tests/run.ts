@@ -177,6 +177,12 @@ const TL = await import('@/features/experience/config/sceneTimeline');
 for (const portrait of [false, true]) {
   const label = portrait ? 'portrait' : 'desktop';
   const pts = CP.samplePath(portrait);
+  await test(`walkthrough camera (${label}): responds immediately and keeps moving until the chair`, () => {
+    assert.ok(pts[1].distanceTo(pts[0]) > 0);
+    const step = Math.round(CP.N * .02);
+    for (let i = step; i < TL.CHAIR_HOLD * CP.N; i += step)
+      assert.ok(pts[i].distanceTo(pts[i - step]) > .0001, `camera stalled at ${i / CP.N}`);
+  });
   await test(`walkthrough camera (${label}): no sudden acceleration between keys`, () => {
     const j = CP.worstSpeedJump(pts);
     assert.ok(j.ratio < 1.35, `speed jumps ${j.ratio.toFixed(2)}x at p=${j.p.toFixed(3)}`);
@@ -193,12 +199,41 @@ for (const portrait of [false, true]) {
     const a = pts[Math.round(0.986 * CP.N)], b = pts[CP.N];
     assert.ok(a.distanceTo(b) < 1e-6);
   });
+  await test(`walkthrough camera (${label}): stays near the first stations through the final hold`, () => {
+    assert.ok(pts.every(p => p.z >= -5), 'camera travels too far down the shop');
+    const service = pts[Math.round(TL.CHAIR_HOLD * CP.N)];
+    assert.ok(pts.slice(Math.round(TL.CHAIR_HOLD * CP.N)).every(p => p.distanceTo(service) < 1e-6));
+  });
 }
 
-await test('walkthrough: overlays appear in story order without overlapping', () => {
-  const o = TL.OVERLAYS;
-  const order = [o.intro, o.services, o.final];
-  for (let i = 1; i < order.length; i++) assert.ok(order[i][0] >= order[i - 1][3] - 1e-9, `overlay ${i} starts before ${i - 1} ends`);
+await test('storefront door sweep clears blade, cactus and planter envelopes', async () => {
+  const { STOREFRONT, BLADE_SIGN, ENTRANCE_CACTUS, DOOR_HINGE_Z, DOOR_ENVELOPE, TROUGH_CENTER, TROUGH_WIDTH } = await import('@/features/experience/world/storefrontLayout');
+  type P = [number, number];
+  const bounds = [
+    { name: 'blade sign', x: [BLADE_SIGN.x - BLADE_SIGN.width / 2, BLADE_SIGN.x + BLADE_SIGN.width / 2], z: [BLADE_SIGN.z - BLADE_SIGN.depth / 2, BLADE_SIGN.z + BLADE_SIGN.depth / 2] },
+    { name: 'cactus', x: [ENTRANCE_CACTUS.x - ENTRANCE_CACTUS.radius, ENTRANCE_CACTUS.x + ENTRANCE_CACTUS.radius], z: [ENTRANCE_CACTUS.z - ENTRANCE_CACTUS.radius, ENTRANCE_CACTUS.z + ENTRANCE_CACTUS.radius] },
+    { name: 'planter', x: [TROUGH_CENTER - TROUGH_WIDTH / 2, TROUGH_CENTER + TROUGH_WIDTH / 2], z: [0.11, 0.53] },
+  ];
+  const project = (points: P[], axis: P) => points.map(p => p[0] * axis[0] + p[1] * axis[1]);
+  for (let step = 0; step <= 400; step++) {
+    const angle = TL.DOOR.angle * step / 400;
+    const c = Math.cos(angle), s = Math.sin(angle);
+    const leaf: P[] = [[0, -DOOR_ENVELOPE.halfThickness], [0, DOOR_ENVELOPE.halfThickness], [DOOR_ENVELOPE.width, -DOOR_ENVELOPE.halfThickness], [DOOR_ENVELOPE.width, DOOR_ENVELOPE.halfThickness]].map(([x, z]) => [STOREFRONT.left + c * x + s * z, DOOR_HINGE_Z - s * x + c * z]);
+    for (const obstacle of bounds) {
+      const rect: P[] = [[obstacle.x[0], obstacle.z[0]], [obstacle.x[0], obstacle.z[1]], [obstacle.x[1], obstacle.z[0]], [obstacle.x[1], obstacle.z[1]]];
+      const axes: P[] = [[1, 0], [0, 1], [c, -s], [s, c]];
+      const separated = axes.some(axis => {
+        const a = project(leaf, axis), b = project(rect, axis);
+        return Math.max(...a) <= Math.min(...b) || Math.max(...b) <= Math.min(...a);
+      });
+      assert.ok(separated, `${obstacle.name} overlaps door at ${angle.toFixed(3)} rad`);
+    }
+  }
+});
+
+await test('walkthrough: no panels cover the interior or final chair shot', () => {
+  for (const range of Object.values(TL.OVERLAYS)) assert.ok(range[3] <= TL.LIGHT_BLEND.end);
+  assert.ok(TL.SCENES.every(scene => scene.at < TL.CHAIR_HOLD));
 });
 
 

@@ -101,34 +101,39 @@ export function EnvironmentController({ mobile }: { mobile: boolean }) {
       <DynamicSky quality={quality} />
       <WeatherEffects quality={quality} />
       <ExteriorLights mobile={mobile} />
-      <SkyReflections />
+      <SkyReflections mobile={mobile} />
     </>
   );
 }
+
+const UPPER_GLASS_DAY = new THREE.Color('#71818a');
+const UPPER_GLASS_NIGHT = new THREE.Color('#29323b');
+const NEIGHBOR_GLASS_DAY = new THREE.Color('#9babb0');
+const NEIGHBOR_GLASS_NIGHT = new THREE.Color('#626769');
 
 /**
  * Sky-coloured reflections for the shop glass and wet paving. A tiny cloudless sky dome is rendered to a
  * PMREM cube only when the look has actually changed (and at most every few seconds), never per frame.
  */
-function SkyReflections() {
+function SkyReflections({ mobile }: { mobile: boolean }) {
   const gl = useThree((s) => s.gl);
   const { mats } = useKit();
-  const last = useRef({ sig: '', at: -99 });
+  const last = useRef({ sig: '', at: -99, preset: overrides.preset });
   const rig = useRef<{ pmrem: THREE.PMREMGenerator; scene: THREE.Scene; mat: THREE.ShaderMaterial; rt: THREE.WebGLRenderTarget | null } | null>(null);
 
   useEffect(() => {
     const pmrem = new THREE.PMREMGenerator(gl);
-    const mat = createSkyMaterial({ octaves: 1, layers: 0 });
+    const mat = createSkyMaterial(false);
     const scene = new THREE.Scene();
     const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 14), mat);
     dome.scale.setScalar(50); dome.frustumCulled = false;
     scene.add(dome);
     rig.current = { pmrem, scene, mat, rt: null };
-    last.current = { sig: '', at: -99 };
+    last.current = { sig: '', at: -99, preset: overrides.preset };
     return () => {
       const r = rig.current;
       if (!r) return;
-      for (const m of [mats.glass, mats.pavement, mats.asphalt, mats.kerb]) { m.envMap = null; m.needsUpdate = true; }
+      for (const m of [mats.glass, mats.upperGlass, mats.neighborGlass, mats.pavement, mats.asphalt, mats.kerb]) { m.envMap = null; m.needsUpdate = true; }
       r.rt?.dispose(); r.pmrem.dispose(); dome.geometry.dispose(); mat.dispose();
       rig.current = null;
     };
@@ -138,20 +143,31 @@ function SkyReflections() {
     const r = rig.current;
     if (!r) return;
     const s = env.state;
-    const sig = `${s.skyZenith.getHexString()}${s.skyHorizon.getHexString()}${s.skyGround.getHexString()}${Math.round(env.sunElevation / 3)}${Math.round(s.cloudCover * 5)}`;
+    const colorKey = (color: THREE.Color) => [color.r, color.g, color.b].map(v => Math.round(v * 32)).join(',');
+    const sig = `${colorKey(s.skyZenith)}|${colorKey(s.skyHorizon)}|${colorKey(s.skyGround)}|${Math.round(env.sunElevation / 5)}|${Math.round(s.cloudCover * 4)}`;
     const L = last.current;
-    if (sig !== L.sig && env.time - L.at > 4) {
-      L.sig = sig; L.at = env.time;
+    if (sig !== L.sig && (env.time - L.at > 15 || !r.rt || L.preset !== overrides.preset)) {
+      L.sig = sig; L.at = env.time; L.preset = overrides.preset;
       syncSky(r.mat);
       r.mat.uniforms.uSunDisk.value = 0;
-      const rt = r.pmrem.fromScene(r.scene, 0, 0.1, 100);
+      const rt = r.pmrem.fromScene(r.scene, 0, 0.1, 100, { size: mobile ? 64 : 128 });
       r.rt?.dispose();
       r.rt = rt;
-      for (const m of [mats.glass, mats.pavement, mats.asphalt, mats.kerb]) { if (m.envMap !== rt.texture) { m.envMap = rt.texture; m.needsUpdate = true; } }
+      for (const m of [mats.glass, mats.upperGlass, mats.neighborGlass, mats.pavement, mats.asphalt, mats.kerb]) { if (m.envMap !== rt.texture) { m.envMap = rt.texture; m.needsUpdate = true; } }
     }
     // Reflection strength follows the look: stronger when the ground is wet.
     const wet = env.wetness;
+    const night = env.state.signGlow;
+    mats.upperGlass.color.lerpColors(UPPER_GLASS_DAY, UPPER_GLASS_NIGHT, night);
+    mats.neighborGlass.color.lerpColors(NEIGHBOR_GLASS_DAY, NEIGHBOR_GLASS_NIGHT, night);
     mats.glass.envMapIntensity = 0.55 + env.state.envIntensity * 1.2;
+    mats.upperGlass.envMapIntensity = 0.35 + env.state.envIntensity * 0.75 - night * 0.12;
+    mats.neighborGlass.envMapIntensity = mats.upperGlass.envMapIntensity;
+
+    const street = 1 - THREE.MathUtils.smoothstep(env.sunDir.y, -.25, -.07);
+    mats.asphalt.userData.streetFill.setRGB(.38, .49, .69).multiplyScalar(street);
+    mats.pavement.userData.streetFill.setRGB(.075, .105, .17).multiplyScalar(street);
+    mats.kerb.userData.streetFill.setRGB(.055, .077, .12).multiplyScalar(street);
     mats.pavement.envMapIntensity = 0.05 + wet * 0.95;
     mats.asphalt.envMapIntensity = 0.05 + wet * 0.95;
     mats.kerb.envMapIntensity = 0.05 + wet * 0.5;
