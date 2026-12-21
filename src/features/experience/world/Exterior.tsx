@@ -17,6 +17,9 @@ import { DOWNLIGHTS, CANOPY_RISE, STOREFRONT, TROUGH_CENTER, TROUGH_WIDTH, BLADE
 const BUILDING_HALF_WIDTH = 24;
 const BUILDING_WIDTH = BUILDING_HALF_WIDTH * 2;
 const FACADE_HEIGHT = 4.5;
+// Keep the rear edge fixed and extend the front past the rib crowns (z = .048).
+const CAP_BACK = -.357;
+const CAP_FRONT = .076;
 
 // Center over the complete storefront opening; retain the fitted sign dimensions.
 const FASCIA_FRONT = 2.29 + .09 / 2;
@@ -41,25 +44,6 @@ const FACADE: { x: [number, number]; y: [number, number] }[] = [
 
 // Folded cladding. The high seam has a narrow crown and sloped returns;
 // two shallow stiffening ribs break up the wider painted pan between seams.
-// The cap projects farther over recessed channels than over raised ribs.
-// Resolve the contact band even when it falls below the sun shadow map resolution.
-const shadeRoofLip: THREE.MeshStandardMaterial['onBeforeCompile'] = shader => {
-  shader.vertexShader = 'varying vec2 vLip;\n' + shader.vertexShader.replace(
-    '#include <begin_vertex>',
-    `#include <begin_vertex>
-    vLip = vec2(${FACADE_HEIGHT.toFixed(3)} - position.y, .057 - position.z);`,
-  );
-  shader.fragmentShader = 'varying vec2 vLip;\n' + shader.fragmentShader.replace(
-    '#include <opaque_fragment>',
-    `float reach = .028 + 1.3 * vLip.y;
-    float feather = .008 + .5 * fwidth(vLip.x);
-    float overhang = 1. - smoothstep(reach - feather, reach + feather, vLip.x);
-    float contact = 1. - smoothstep(0., .027, vLip.x);
-    outgoingLight *= (1. - .32 * overhang) * (1. - .42 * contact);
-    #include <opaque_fragment>`,
-  );
-};
-
 function FoldedCladding({ lower }: { lower?: THREE.MeshStandardMaterial }) {
   const kit = useKit();
   const geometry = useMemo(() => {
@@ -101,7 +85,7 @@ function FoldedCladding({ lower }: { lower?: THREE.MeshStandardMaterial }) {
   }, [kit, lower]);
   if (lower) return <mesh geometry={geometry} material={lower} receiveShadow />;
   return <mesh geometry={geometry} receiveShadow>
-    <meshStandardMaterial color="#c7b49e" onBeforeCompile={shadeRoofLip} vertexColors roughness={.64} metalness={.09} />
+    <meshStandardMaterial color="#c7b49e" vertexColors roughness={.64} metalness={.09} />
   </mesh>;
 }
 
@@ -335,7 +319,7 @@ export function Exterior() {
       <FoldedCladding lower={lowerMetal} />
       <FoldedCladding />
       {/* Roof-edge cap over the single-storey facade. */}
-      <Box size={[BUILDING_WIDTH, 0.13, 0.414]} mat={mats.charcoal} position={[0, FACADE_HEIGHT + 0.065, -0.15]} />
+      <Box size={[BUILDING_WIDTH, 0.13, CAP_FRONT - CAP_BACK]} mat={mats.charcoal} position={[0, FACADE_HEIGHT + 0.065, (CAP_FRONT + CAP_BACK) / 2]} />
 
       {/* Door frame (the leaf is <EntranceDoor/>) */}
       <Box size={[STOREFRONT.frameWidth, STOREFRONT.top, 0.13]} mat={mats.blackSatin} position={[STOREFRONT.left, STOREFRONT.top / 2, STOREFRONT.frameZ]} />
