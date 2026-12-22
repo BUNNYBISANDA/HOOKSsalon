@@ -654,4 +654,28 @@ await test('booking draft: survives reads, ignores junk, clears when empty', asy
   assert.equal(store.has('hook.v1.draft'), false);
 });
 
+await test('booking wizard: opens on the first unanswered card, and resumes from the draft', async () => {
+  const W = await import('@/features/booking/wizard');
+  const D = await import('@/features/booking/draft');
+  const none = { hasService: false, hasWho: false, hasSlot: false, chose: false };
+  assert.equal(W.entryStep(none), 1);
+  assert.equal(W.entryStep({ ...none, hasService: true, hasWho: true }), 2); // "any" preselected, not chosen
+  assert.equal(W.entryStep({ ...none, hasService: true, hasWho: true, chose: true }), 3);
+  assert.equal(W.entryStep({ hasService: true, hasWho: true, hasSlot: true, chose: true }), 4);
+  assert.equal(W.maxStep({ hasService: false, hasWho: true, hasSlot: true }), 1);
+  assert.equal(W.periodOf(T(11, 30)), 'morning');
+  assert.equal(W.periodOf(T(12)), 'afternoon');
+  assert.equal(W.periodOf(T(17)), 'evening');
+
+  D.setDraft({ serviceIds: ['cut'], barberId: null, mode: 'station', stationId: 3, date: future, time: T(12), note: 'short' });
+  // the walkthrough catalogue only knows services and barber: the rest must survive its writes
+  D.setDraft({ serviceIds: ['cut', 'wash-set'], barberId: null });
+  assert.deepEqual(D.getDraft(), { serviceIds: ['cut', 'wash-set'], barberId: null, mode: 'station', stationId: 3, date: future, time: T(12), note: 'short' });
+  D.setDraft({ serviceIds: ['cut'], barberId: 2 }); // a barber picked there replaces the chair choice
+  assert.equal(D.getDraft().mode, undefined);
+  assert.equal(D.getDraft().stationId, undefined);
+  D.clearDraft();
+  assert.deepEqual(D.getDraft(), { serviceIds: [], barberId: null });
+});
+
 console.log(`\n${passed} passed${process.exitCode ? ', some FAILED' : ''}`);

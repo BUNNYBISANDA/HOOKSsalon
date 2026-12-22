@@ -9,7 +9,17 @@ export interface Draft {
   serviceIds: string[];
   /** null = any available barber. */
   barberId: number | null;
+  /* The rest is filled in by the booking wizard, so a sign-in, profile edit or reload resumes where it was. */
+  /** An explicit choice on the barber card (includes "any"). */
+  mode?: Mode;
+  /** The chair picked in "by chair" mode. */
+  stationId?: number;
+  date?: string;
+  time?: number;
+  note?: string;
 }
+
+export type Mode = 'barber' | 'station' | 'any';
 
 const KEY = 'hook.v1.draft';
 const EMPTY: Draft = { serviceIds: [], barberId: null };
@@ -22,7 +32,16 @@ function parse(raw: string | null): Draft {
     const d = JSON.parse(raw) as Partial<Draft>;
     const ids = Array.isArray(d.serviceIds) ? d.serviceIds.filter((x): x is string => typeof x === 'string') : [];
     const b = typeof d.barberId === 'number' ? d.barberId : null;
-    return ids.length === 0 && b === null ? EMPTY : { serviceIds: ids, barberId: b };
+    if (ids.length === 0 && b === null) return EMPTY;
+    return {
+      serviceIds: ids,
+      barberId: b,
+      ...(d.mode === 'barber' || d.mode === 'station' || d.mode === 'any' ? { mode: d.mode } : {}),
+      ...(typeof d.stationId === 'number' ? { stationId: d.stationId } : {}),
+      ...(typeof d.date === 'string' ? { date: d.date } : {}),
+      ...(typeof d.time === 'number' ? { time: d.time } : {}),
+      ...(typeof d.note === 'string' && d.note ? { note: d.note } : {}),
+    };
   } catch {
     return EMPTY;
   }
@@ -39,7 +58,15 @@ export function getDraft(): Draft {
   return cache.value;
 }
 
-export function setDraft(next: Draft): void {
+/**
+ * Date, time and note survive a write that does not mention them (the walkthrough catalogue only knows services
+ * and barber). A different barber there replaces any earlier choice made on the barber card.
+ */
+export function setDraft(patch: Draft): void {
+  const { mode, stationId, ...rest } = getDraft();
+  const sameBarber = patch.barberId === rest.barberId;
+  const next: Draft = { ...rest, ...(sameBarber && mode ? { mode } : {}), ...(sameBarber && stationId ? { stationId } : {}), ...patch };
+  for (const k of Object.keys(next) as (keyof Draft)[]) if (next[k] === undefined) delete next[k];
   const empty = next.serviceIds.length === 0 && next.barberId === null;
   try {
     if (empty) localStorage.removeItem(KEY);
