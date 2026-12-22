@@ -11,6 +11,7 @@ import { bangkokNow, fmtDateLong, fmtTime } from '@/shared/lib/time';
 import { isPastSlot } from '@/shared/lib/availability';
 import { useLang } from '@/shared/i18n/LangContext';
 import type { Booking, CustomerProfile } from '@/shared/types';
+import { bookingService } from '@/shared/lib/selection';
 
 /** #/account: my bookings (cancel an upcoming one) and my details. Requires sign-in. */
 export function AccountPage() {
@@ -46,7 +47,7 @@ export function AccountPage() {
       const done = await repo.cancelMyBooking(auth.user!.id, b.id);
       // demo only: with Supabase the database webhook sends the cancellation emails
       if (auth.demo) {
-        const service = cfg?.services.find((s) => s.id === done.serviceId);
+        const service = cfg ? bookingService(done, cfg.services) : undefined;
         void logCancellationEmails({ booking: { ...done, email: done.email ?? auth.profile?.email }, service, barber: cfg?.barbers.find((x) => x.id === done.barberId) }, lang);
       }
       setConfirming(null);
@@ -72,7 +73,7 @@ export function AccountPage() {
   };
 
   const row = (b: Booking, canCancel: boolean) => {
-    const service = cfg?.services.find((s) => s.id === b.serviceId);
+    const service = cfg ? bookingService(b, cfg.services) : undefined;
     const barber = cfg?.barbers.find((x) => x.id === b.barberId);
     return (
       <li className={`acc-card ${b.status === 'cancelled' ? 'is-off' : ''}`} key={b.id}>

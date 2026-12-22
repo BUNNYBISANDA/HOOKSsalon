@@ -8,6 +8,8 @@ import { IconStar } from '@/shared/components/Icons';
 import { OVERLAYS, SCENES, fade } from './config/sceneTimeline';
 import type { Fade } from './config/sceneTimeline';
 import { jumpTo, onProgress } from './progress';
+import { ServiceCatalogue } from './ServiceCatalogue';
+import { IconArrow } from '@/shared/components/Icons';
 
 /** Fades an overlay block in and out with scroll progress (no React re-renders). */
 function Scene({ range, className, children, onFrame, label }: { range: Fade; className: string; children: ReactNode; onFrame?: (el: HTMLElement, f: number) => void; label?: string }) {
@@ -31,6 +33,38 @@ function Scene({ range, className, children, onFrame, label }: { range: Fade; cl
   return <div ref={ref} className={`xp-scene ${className}`} aria-label={label} role={label ? 'group' : undefined}>{children}</div>;
 }
 
+
+/** The catalogue is presented like a printed menu: it rises, settles and straightens as it fades in. */
+const menu = (el: HTMLElement, f: number) => {
+  const k = 1 - f;
+  el.style.setProperty('--menu-y', `${(k * 32).toFixed(1)}px`);
+  el.style.setProperty('--menu-s', (1 - k * 0.03).toFixed(4));
+  el.style.setProperty('--menu-r', `${(k * 5).toFixed(2)}deg`);
+};
+
+/** Final shot: lines reveal one after another once the camera has arrived; the stage hides its own Book now button meanwhile. */
+const greeting = (el: HTMLElement, f: number) => {
+  const on = f > 0.5;
+  el.classList.toggle('is-in', on);
+  const stage = el.closest<HTMLElement>('.xp-stage');
+  if (stage) stage.dataset.greet = f > 0.15 ? 'on' : 'off';
+};
+
+function Greeting() {
+  const { t } = useLang();
+  return (
+    <div className="greet">
+      <p className="greet__eyebrow g1">{t('greetEyebrow')}</p>
+      <h2 className="greet__title">
+        <span className="greet__line g2">{t('greetL1')}</span>
+        <span className="greet__line g3">{t('greetL2')}</span>
+      </h2>
+      <p className="greet__sub g4">{t('greetSub')}</p>
+      {/* the draft chosen in the catalogue is kept in storage; #/book picks it up (and routes via login when needed) */}
+      <a href="#/book" className="greet__cta g4">{t('greetCta')} <IconArrow className="btn__icon greet__arrow" /></a>
+    </div>
+  );
+}
 
 const intro = (el: HTMLElement, f: number) => {
   // the headline drifts forward and dissolves into the street as the camera moves in
@@ -91,6 +125,16 @@ export function ExperienceOverlay() {
       <Scene range={OVERLAYS.hint} className="xp-hint">
         <span>{t('expScroll')}</span>
         <span className="xp-hint__line" aria-hidden="true" />
+      </Scene>
+
+      {/* 02 — inside: what would you like? */}
+      <Scene range={OVERLAYS.catalogue} className="xp-menu" onFrame={menu} label={t('servicesTitle')}>
+        <ServiceCatalogue />
+      </Scene>
+
+      {/* 03 — the chair: welcome */}
+      <Scene range={OVERLAYS.greeting} className="xp-greet" onFrame={greeting} label={t('greetEyebrow')}>
+        <Greeting />
       </Scene>
 
       <Rail />

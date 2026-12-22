@@ -9,6 +9,7 @@ import { useLang } from '@/shared/i18n/LangContext';
 import type { Booking } from '@/shared/types';
 import { AddBookingModal } from './AddBookingModal';
 import { BookingModal, STATUSES } from './BookingModal';
+import { bookingService } from '@/shared/lib/selection';
 
 const ROW_H = 44;
 const toY = (min: number) => ((min - OPEN_MIN) / STEP_MIN) * ROW_H;
@@ -30,7 +31,7 @@ export function Schedule({ initialOpenId = null }: { initialOpenId?: string | nu
     .filter((b) => b.status === 'confirmed' && (date > now.date || (isToday && b.endMin > now.minutes)))
     .sort((a, b) => a.startMin - b.startMin)[0];
   const opened = list?.find((b) => b.id === openId) ?? null;
-  const svcOf = (b: Booking) => cfg?.services.find((s) => s.id === b.serviceId);
+  const svcOf = (b: Booking) => cfg ? bookingService(b, cfg.services) : undefined;
 
   if (!cfg) return null;
   const starts = slotStarts();

@@ -22,9 +22,13 @@ export const LIGHT_BLEND = { start: 0.32, end: 0.49 };
 
 export const CHAIR_HOLD = 0.985;
 
-export const OVERLAYS: Record<'intro' | 'hint', Fade> = {
+export const OVERLAYS: Record<'intro' | 'hint' | 'catalogue' | 'greeting', Fade> = {
   intro: [-1, -1, 0.1, 0.2],
   hint: [-1, -1, 0.012, 0.035],
+  // 02 Interior: the service catalogue, usable while the camera drifts through the first stations
+  catalogue: [0.51, 0.55, 0.665, 0.715],
+  // final chair shot: the welcome message holds until the end of the track
+  greeting: [0.84, 0.9, 2, 3],
 };
 
 /** Two checkpoints for the progress rail. */

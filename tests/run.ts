@@ -231,9 +231,19 @@ await test('storefront door sweep clears blade, cactus and planter envelopes', a
   }
 });
 
-await test('walkthrough: no panels cover the interior or final chair shot', () => {
-  for (const range of Object.values(TL.OVERLAYS)) assert.ok(range[3] <= TL.LIGHT_BLEND.end);
+await test('walkthrough: the catalogue covers the interior, the welcome only appears at the final chair shot', () => {
+  for (const [name, range] of Object.entries(TL.OVERLAYS)) {
+    if (name === 'catalogue' || name === 'greeting') continue;
+    assert.ok(range[3] <= TL.LIGHT_BLEND.end, `${name} must be gone before the camera is inside`);
+  }
+  const cat = TL.OVERLAYS.catalogue;
+  assert.ok(cat[0] >= TL.LIGHT_BLEND.end, 'catalogue starts once the camera is through the door');
+  assert.ok(cat[3] < TL.HERO_CHAIR.end, 'catalogue is gone before the chair close-up');
+  assert.ok(cat[3] < TL.CHAIR_HOLD);
   assert.ok(TL.SCENES.every(scene => scene.at < TL.CHAIR_HOLD));
+  const greet = TL.OVERLAYS.greeting;
+  assert.ok(greet[0] >= cat[3], 'welcome starts after the catalogue is gone');
+  assert.ok(greet[1] <= TL.CHAIR_HOLD, 'welcome is fully shown by the final chair hold');
 });
 
 
@@ -570,6 +580,78 @@ await test('admin overview KPIs: only real data, no-shows and cancellations excl
   assert.equal(greetingPart(9 * 60), 'morning');
   assert.equal(greetingPart(12 * 60), 'afternoon');
   assert.equal(greetingPart(17 * 60), 'evening');
+});
+
+
+// ───────── service selection and multi-service booking ─────────
+const SEL = await import('@/shared/lib/selection');
+const { DEFAULT_SERVICES } = await import('@/services/data/defaults');
+
+await test('selection: any services can be combined (no overlap rules)', () => {
+  assert.deepEqual(SEL.conflictsWith(['cut'], 'cut-wash'), []);
+  assert.deepEqual(SEL.conflictsWith(['perm-curly'], 'perm-twist'), []);
+  assert.deepEqual(SEL.conflictsWith(['cut'], 'cut'), []);
+});
+
+await test('selection: total, estimated flag and duration come from the catalogue', () => {
+  const s = SEL.summarize(['cut', 'wash-set'], DEFAULT_SERVICES);
+  assert.equal(s.total, 350 + 200);
+  assert.equal(s.variable, false);
+  assert.equal(s.durationMin, 60);
+  const v = SEL.summarize(['hair-tattoo'], DEFAULT_SERVICES);
+  assert.equal(v.total, 350);
+  assert.equal(v.variable, true); // "350++" stays an estimate
+  assert.equal(SEL.summarize([], DEFAULT_SERVICES).count, 0);
+});
+
+await test('selection: sanitize drops unknown ids, and keeps one when multi is off', () => {
+  assert.deepEqual(SEL.sanitize(['nope', 'cut', 'cut-wash', 'wash-set'], DEFAULT_SERVICES, true), ['cut', 'cut-wash', 'wash-set']);
+  assert.deepEqual(SEL.sanitize(['cut', 'wash-set'], DEFAULT_SERVICES, false), ['cut']);
+});
+
+await test('multi-service booking: one booking, summed price and duration, primary service kept', async () => {
+  const repo = createLocalRepo();
+  const b = await repo.createBooking({ ...base, serviceId: 'cut', serviceIds: ['cut', 'wash-set'], startMin: T(12), stationId: 1 });
+  assert.equal(b.price, 550);
+  assert.equal(b.endMin - b.startMin, 60);
+  assert.equal(b.serviceId, 'cut');
+  assert.deepEqual(b.serviceIds, ['cut', 'wash-set']);
+  // the whole hour is blocked on that chair
+  await rejects(repo.createBooking({ ...base, serviceId: 'cut', startMin: T(12, 30), stationId: 1 }), 'SLOT_TAKEN');
+});
+
+await test('multi-service booking: duplicate or unknown services are refused', async () => {
+  const repo = createLocalRepo();
+  await rejects(repo.createBooking({ ...base, serviceId: 'cut', serviceIds: ['cut', 'cut'], startMin: T(12), stationId: 1 }), 'INVALID_SERVICE');
+  await rejects(repo.createBooking({ ...base, serviceId: 'cut', serviceIds: ['cut', 'ghost'], startMin: T(12), stationId: 1 }), 'INVALID_SERVICE');
+  assert.equal((await repo.listBookings(future)).length, 0);
+});
+
+await test('multi-service booking: a variable-price service keeps its estimate flag', async () => {
+  const repo = createLocalRepo();
+  const b = await repo.createBooking({ ...base, serviceId: 'hair-tattoo', serviceIds: ['hair-tattoo', 'wash-set'], startMin: T(12), stationId: 2 });
+  assert.equal(b.price, 550);
+  assert.equal(b.pricePlus, true);
+});
+
+await test('single-service bookings are unchanged (no serviceIds field)', async () => {
+  const repo = createLocalRepo();
+  const b = await repo.createBooking({ ...base, serviceId: 'cut', startMin: T(12), stationId: 1 });
+  assert.equal(b.serviceIds, undefined);
+  assert.equal(b.price, 350);
+});
+
+await test('booking draft: survives reads, ignores junk, clears when empty', async () => {
+  const D = await import('@/features/booking/draft');
+  (globalThis as unknown as { window: unknown }).window = { addEventListener() {}, removeEventListener() {} };
+  assert.deepEqual(D.getDraft().serviceIds, []);
+  D.setDraft({ serviceIds: ['cut', 'wash-set'], barberId: 2 });
+  assert.deepEqual(D.getDraft(), { serviceIds: ['cut', 'wash-set'], barberId: 2 });
+  store.set('hook.v1.draft', '{not json');
+  assert.deepEqual(D.getDraft().serviceIds, []);
+  D.setDraft({ serviceIds: ['cut'], barberId: null });
+  D.clearDraft();
+  assert.equal(store.has('hook.v1.draft'), false);
 });
 
 console.log(`\n${passed} passed${process.exitCode ? ', some FAILED' : ''}`);

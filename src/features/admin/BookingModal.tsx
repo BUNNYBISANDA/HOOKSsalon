@@ -7,6 +7,7 @@ import { useLang } from '@/shared/i18n/LangContext';
 import type { StringKey } from '@/shared/i18n/strings';
 import type { Booking, BookingStatus, ShopConfig } from '@/shared/types';
 import { Modal } from './Modal';
+import { bookingService } from '@/shared/lib/selection';
 
 export const STATUSES: Array<[BookingStatus, StringKey]> = [
   ['confirmed', 'stConfirmed'],
@@ -23,7 +24,7 @@ export function BookingModal({ booking: b, config, onClose }: { booking: Booking
   const { t, lang, serviceName, barberName } = useLang();
   const [stats, setStats] = useState({ visits: 0, noShows: 0 });
   useEffect(() => { void repo.customerStats(b.phone).then(setStats); }, [b.phone, b.status]);
-  const svc = config.services.find((s) => s.id === b.serviceId);
+  const svc = bookingService(b, config.services);
   const barber = config.barbers.find((x) => x.id === b.barberId);
 
   return (

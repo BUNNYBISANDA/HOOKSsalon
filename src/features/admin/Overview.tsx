@@ -7,6 +7,8 @@ import { useLang } from '@/shared/i18n/LangContext';
 import { useA } from './adminStrings';
 import { IcArrowRight, IcBookings, IcDone, IcNext, IcRevenue } from './AdminIcons';
 import { dayKpis, greetingPart } from './kpi';
+import { bookingService } from '@/shared/lib/selection';
+import type { Booking } from '@/shared/types';
 
 /** Tiny monochrome bar sparkline: real bookings per opening hour. */
 function Spark({ data, label }: { data: number[]; label: string }) {
@@ -33,7 +35,7 @@ export function Overview({ name, onOpenSchedule }: { name: string | null; onOpen
   const part = greetingPart(now.minutes);
   const hello = a(part === 'morning' ? 'greetMorning' : part === 'afternoon' ? 'greetAfternoon' : 'greetEvening');
   const next = k.next;
-  const svcName = (id: string) => { const s = cfg.services.find((x) => x.id === id); return s ? serviceName(s) : id; };
+  const svcName = (b: Booking) => { const s = bookingService(b, cfg.services); return s ? serviceName(s) : b.serviceId; };
   const upcoming = list
     .filter((b) => (b.status === 'confirmed' || b.status === 'arrived') && b.endMin > now.minutes)
     .sort((x, y) => x.startMin - y.startMin || x.stationId - y.stationId)
@@ -71,7 +73,7 @@ export function Overview({ name, onOpenSchedule }: { name: string | null; onOpen
         <button type="button" className="kpi" onClick={() => onOpenSchedule(next?.id)}>
           <span className="kpi__head"><IcNext /> {a('kpiNext')}</span>
           <span className="kpi__value">{next ? fmtTime(next.startMin) : a('kpiNextNone')}</span>
-          <span className="kpi__sub">{next ? `${next.customerName} · ${svcName(next.serviceId)}` : a('kpiNextNoneSub')}</span>
+          <span className="kpi__sub">{next ? `${next.customerName} · ${svcName(next)}` : a('kpiNextNoneSub')}</span>
         </button>
       </section>
 
@@ -87,7 +89,7 @@ export function Overview({ name, onOpenSchedule }: { name: string | null; onOpen
                 <button type="button" className="ov__row" onClick={() => onOpenSchedule(b.id)}>
                   <b className="ov__time">{fmtTime(b.startMin)}</b>
                   <span className="ov__who">{b.customerName}</span>
-                  <span className="ov__what">{svcName(b.serviceId)}</span>
+                  <span className="ov__what">{svcName(b)}</span>
                   <span className="ov__chair">{a('atChair', { n: b.stationId })}</span>
                   <span className="ov__status">{t(b.status === 'arrived' ? 'stArrived' : 'stConfirmed')}</span>
                 </button>

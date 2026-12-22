@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { SHOP } from '@/shared/config/shop';
 import { logBookingEmails, notifyBookingConfirmed, notifyOwnerNewBooking } from '@/services/automation/notifications';
 import { useAuth } from '@/services/auth';
 import { BookingError, repo } from '@/services/data';
+import { composite, sanitize } from '@/shared/lib/selection';
+import { clearDraft, getDraft, setDraft } from './draft';
 import { slotStarts, slotState } from '@/shared/lib/availability';
 import type { SlotState } from '@/shared/lib/availability';
 import { fmtPrice } from '@/shared/lib/format';
@@ -47,10 +49,16 @@ export function BookingFlow({ onBooked }: { onBooked: (b: Booking) => void }) {
   const now = useNow();
   const days = useMemo(() => nextDays(now.date, SHOP.bookingWindowDays), [now.date]);
 
-  // `#/book?service=<id>` (from the walkthrough) preselects a service
-  const [serviceId, setServiceId] = useState<string | null>(() => getHashParam('service'));
+  // The walkthrough catalogue leaves its choice in the booking draft; `#/book?service=<id>` (a direct link) wins over it.
+  const multi = repo.capabilities.multiService;
+  const [serviceIds, setServiceIds] = useState<string[]>(() => {
+    const link = getHashParam('service');
+    return link ? [link] : getDraft().serviceIds;
+  });
   const [mode, setMode] = useState<Mode | null>(null);
   const [stationId, setStationId] = useState<number | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const seeded = useRef(false);
   const [date, setDate] = useState<string | null>(null);
   const [time, setTime] = useState<number | null>(null);
   const [note, setNote] = useState('');
@@ -58,8 +66,41 @@ export function BookingFlow({ onBooked }: { onBooked: (b: Booking) => void }) {
   const [error, setError] = useState<string | null>(null);
 
   const busy = useBusy(date ?? days[0]);
-  const service: Service | undefined = cfg?.services.find((s) => s.id === serviceId);
+  // The several chosen services act as one: summed price and duration decide the free time slots.
+  const service: Service | undefined = cfg ? composite(serviceIds, cfg.services) : undefined;
   const step1 = !!service;
+
+  // Once the catalogue is known: re-validate the carried-over choice and restore the preferred barber.
+  useEffect(() => {
+    if (!cfg || seeded.current) return;
+    seeded.current = true;
+    const clean = sanitize(serviceIds, cfg.services, multi);
+    if (clean.length !== serviceIds.length) {
+      setServiceIds(clean);
+      if (serviceIds.length > 0) setNotice(t('selRevalidated'));
+    }
+    if (clean.length === 0) return;
+    const b = cfg.barbers.find((x) => x.id === getDraft().barberId);
+    if (b) { setMode('barber'); setStationId(b.stationId); }
+    else setMode('any');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cfg]);
+
+  const changeServices = (next: string[]) => {
+    setServiceIds(next);
+    setNotice(null);
+    setDraft({ serviceIds: next, barberId: getDraft().barberId });
+  };
+  const toggleService = (s: Service) => {
+    if (serviceIds.includes(s.id)) return changeServices(serviceIds.filter((x) => x !== s.id));
+    if (!multi) return changeServices([s.id]);
+    changeServices([...serviceIds, s.id]);
+  };
+  const pickBarber = (b: { id: number; stationId: number }) => { setStationId(b.stationId); setDraft({ serviceIds, barberId: b.id }); };
+  const pickMode = (m: Mode) => {
+    setMode(m);
+    if (m === 'any') setDraft({ serviceIds, barberId: null });
+  };
   const step2 = step1 && (mode === 'any' || (mode !== null && stationId !== null));
   const step3 = step2 && date !== null;
   const targetStation = mode === 'any' ? null : stationId;
@@ -96,7 +137,8 @@ export function BookingFlow({ onBooked }: { onBooked: (b: Booking) => void }) {
     try {
       // The data layer re-checks everything atomically; this is the "re-check at confirmation time".
       const booking = await repo.createBooking({
-        serviceId: service.id,
+        serviceId: serviceIds[0],
+        ...(serviceIds.length > 1 ? { serviceIds } : {}),
         date,
         startMin: time,
         stationId: targetStation,
@@ -116,6 +158,7 @@ export function BookingFlow({ onBooked }: { onBooked: (b: Booking) => void }) {
       void notifyOwnerNewBooking(ctx);
       // Demo: show the emails in the log. With Supabase the database webhook sends the real ones.
       if (auth.demo) void logBookingEmails(ctx, lang);
+      clearDraft();
       onBooked(ctx.booking);
     } catch (err) {
       if (err instanceof BookingError) {
@@ -137,10 +180,10 @@ export function BookingFlow({ onBooked }: { onBooked: (b: Booking) => void }) {
     <button
       key={s.id}
       type="button"
-      role="radio"
-      aria-checked={serviceId === s.id}
+      role={multi ? 'checkbox' : 'radio'}
+      aria-checked={serviceIds.includes(s.id)}
       className="choice choice--row"
-      onClick={() => setServiceId(s.id)}
+      onClick={() => toggleService(s)}
     >
       <span className="choice__main">
         {serviceName(s)}
@@ -158,7 +201,9 @@ export function BookingFlow({ onBooked }: { onBooked: (b: Booking) => void }) {
       <p className="muted">{t('bookLead')}</p>
 
       <Step n={1} title={t('step1')} locked={false}>
-        <div role="radiogroup" aria-label={t('step1')} className="choice-list">
+        <p className="muted small">{multi ? t('selMulti') : t('selSingle')}</p>
+        {notice && <p className="notice" role="status">{notice}</p>}
+        <div role={multi ? 'group' : 'radiogroup'} aria-label={t('step1')} className="choice-list">
           {main.map(serviceBtn)}
           {perm.length > 0 && <p className="eyebrow eyebrow--plain choice-list__label">{t('permTitle')} · {t('permNote')}</p>}
           {perm.map(serviceBtn)}
@@ -173,7 +218,7 @@ export function BookingFlow({ onBooked }: { onBooked: (b: Booking) => void }) {
               type="button"
               role="radio"
               aria-checked={mode === m}
-              onClick={() => setMode(m)}
+              onClick={() => pickMode(m)}
             >
               {t(m === 'barber' ? 'modeBarber' : m === 'station' ? 'modeStation' : 'modeAny')}
             </button>
@@ -182,7 +227,7 @@ export function BookingFlow({ onBooked }: { onBooked: (b: Booking) => void }) {
         {mode === 'barber' && (
           <div role="radiogroup" aria-label={t('modeBarber')} className="cards">
             {barbers.map((b) => (
-              <button key={b.id} type="button" role="radio" aria-checked={stationId === b.stationId} className="choice choice--card" onClick={() => setStationId(b.stationId)}>
+              <button key={b.id} type="button" role="radio" aria-checked={stationId === b.stationId} className="choice choice--card" onClick={() => pickBarber(b)}>
                 <span className="choice__main">{barberName(b)}</span>
                 <span className="choice__sub">{t('station', { n: b.stationId })}</span>
               </button>

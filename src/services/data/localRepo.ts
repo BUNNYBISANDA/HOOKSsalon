@@ -2,6 +2,7 @@ import { STATION_IDS, fitsInHours, isPastSlot, pickAnyStation, stationFree } fro
 import type { Interval } from '@/shared/lib/availability';
 import { isValidThaiPhone, normalizePhone } from '@/shared/lib/phone';
 import { bangkokNow } from '@/shared/lib/time';
+import { overlap, summarize } from '@/shared/lib/selection';
 import type { Booking, BookingStatus, ShopConfig } from '@/shared/types';
 import { defaultConfig } from './defaults';
 import { BookingError } from './repo';
@@ -54,6 +55,8 @@ export function createLocalRepo(): Repo {
   }
 
   const repo: Repo = {
+    capabilities: { multiService: true },
+
     async getConfig() {
       return config();
     },
@@ -67,8 +70,13 @@ export function createLocalRepo(): Repo {
     async createBooking(input: CreateBookingInput) {
       // Everything below runs synchronously (no await) so the check-and-write is atomic.
       const cfg = config();
-      const svc = cfg.services.find((s) => s.id === input.serviceId);
-      if (!svc) throw new BookingError('INVALID_SERVICE');
+      const ids = input.serviceIds && input.serviceIds.length > 0 ? input.serviceIds : [input.serviceId];
+      if (new Set(ids).size !== ids.length || !ids.includes(input.serviceId)) throw new BookingError('INVALID_SERVICE');
+      if (ids.some((id) => !cfg.services.some((s) => s.id === id))) throw new BookingError('INVALID_SERVICE');
+      // never charge twice for the same thing (e.g. a haircut and a haircut + wash)
+      for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) if (overlap(ids[i], ids[j])) throw new BookingError('INVALID_SERVICE');
+      const sum = summarize(ids, cfg.services);
+      const svc = { id: input.serviceId, durationMin: sum.durationMin, price: sum.total, plus: sum.variable };
 
       const name = input.customerName.trim();
       const phone = normalizePhone(input.phone);
@@ -105,6 +113,7 @@ export function createLocalRepo(): Repo {
         id: crypto.randomUUID(),
         code: newCode(all),
         serviceId: svc.id,
+        ...(ids.length > 1 ? { serviceIds: sum.items.map((s) => s.id) } : {}),
         stationId,
         barberId: barber ? barber.id : null,
         date: input.date,

@@ -74,6 +74,9 @@ export function createSupabaseRepo(sb: SupabaseClient): Repo {
   };
 
   const repo: Repo = {
+    // One service per booking until supabase/pending/multi_service.sql is reviewed and applied.
+    capabilities: { multiService: false },
+
     async getConfig(): Promise<ShopConfig> {
       const [barbers, services, contacts] = await Promise.all([
         sb.from('barbers').select('id,name,station_id').order('id'),
@@ -102,6 +105,7 @@ export function createSupabaseRepo(sb: SupabaseClient): Repo {
     },
 
     async createBooking(input: CreateBookingInput): Promise<Booking> {
+      if (input.serviceIds && input.serviceIds.length > 1) throw new BookingError('INVALID_SERVICE', 'multi_service_not_enabled');
       if (input.staff) return staffCreate(input);
       // Name, phone and email come from the signed-in customer's profile on the server.
       const { data, error } = await sb.rpc('create_booking', {

@@ -23,6 +23,8 @@ export class BookingError extends Error {
 
 export interface CreateBookingInput {
   serviceId: string;
+  /** Several services in one visit (must include serviceId). Needs repo.capabilities.multiService. */
+  serviceIds?: string[];
   date: string;
   startMin: number;
   /** null = "any available": the data layer assigns the free chair with the fewest bookings that day */
@@ -52,6 +54,8 @@ export interface CustomerStats {
  * Staff only : everything else (needs authenticated staff on the real backend).
  */
 export interface Repo {
+  /** What this backend can store. The UI never offers more than this. */
+  readonly capabilities: { readonly multiService: boolean };
   getConfig(): Promise<ShopConfig>;
   /** Busy intervals of non-cancelled bookings on a date. Contains NO customer data. */
   getBusy(date: string): Promise<Interval[]>;

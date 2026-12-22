@@ -35,7 +35,10 @@ export interface Booking {
   id: string;
   /** Customer-facing code, e.g. HK-7K3QM */
   code: string;
+  /** The first (primary) service. */
   serviceId: string;
+  /** All services of the visit when more than one was booked (includes serviceId). Absent = just serviceId. */
+  serviceIds?: string[];
   stationId: number;
   barberId: number | null;
   /** YYYY-MM-DD, Asia/Bangkok */
@@ -43,7 +46,7 @@ export interface Booking {
   /** Minutes after midnight (e.g. 14:30 = 870) */
   startMin: number;
   endMin: number;
-  /** Price snapshot at booking time (THB) */
+  /** Price snapshot at booking time (THB); the sum when several services were booked. */
   price: number;
   pricePlus?: boolean;
   customerName: string;

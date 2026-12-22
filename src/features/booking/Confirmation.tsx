@@ -9,13 +9,14 @@ import { fmtDateLong, fmtTime } from '@/shared/lib/time';
 import { useLang } from '@/shared/i18n/LangContext';
 import type { Booking } from '@/shared/types';
 import { buildIcs } from './ics';
+import { bookingService } from '@/shared/lib/selection';
 
 export function Confirmation({ booking: b, onAnother }: { booking: Booking; onAnother: () => void }) {
   const { t, lang, serviceName, barberName } = useLang();
   const cfg = useConfig();
   const auth = useAuth();
   const [copied, setCopied] = useState(false);
-  const service = cfg?.services.find((s) => s.id === b.serviceId);
+  const service = cfg ? bookingService(b, cfg.services) : undefined;
   const barber = cfg?.barbers.find((x) => x.id === b.barberId);
   const sName = service ? serviceName(service) : b.serviceId;
   const chair = `${t('station', { n: b.stationId })}${barber ? ` · ${barberName(barber)}` : ''}`;

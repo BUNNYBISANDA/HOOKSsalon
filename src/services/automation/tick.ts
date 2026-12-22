@@ -1,6 +1,7 @@
 import { repo } from '@/services/data';
 import { dueReminders } from './reminders';
 import { sendReminder } from './notifications';
+import { bookingService } from '@/shared/lib/selection';
 
 /** Demo scheduler: send due reminders (logged only). Returns how many were sent. */
 export async function runReminderTick(nowMs: number = Date.now()): Promise<number> {
@@ -9,7 +10,7 @@ export async function runReminderTick(nowMs: number = Date.now()): Promise<numbe
   for (const { booking, kind } of due) {
     await sendReminder({
       booking,
-      service: cfg.services.find((s) => s.id === booking.serviceId),
+      service: bookingService(booking, cfg.services),
       barber: cfg.barbers.find((x) => x.id === booking.barberId),
     }, kind);
     await repo.markReminderSent(booking.id, kind);

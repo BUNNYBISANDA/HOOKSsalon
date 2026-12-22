@@ -1,6 +1,7 @@
 import type { Booking, ShopConfig } from '@/shared/types';
 import { formatPhone } from '@/shared/lib/phone';
 import { fmtTime } from '@/shared/lib/time';
+import { bookingService } from '@/shared/lib/selection';
 
 const cell = (v: string | number) => {
   let s = String(v);
@@ -12,7 +13,7 @@ const cell = (v: string | number) => {
 export function bookingsToCsv(list: Booking[], cfg: ShopConfig): string {
   const head = ['code', 'date', 'start', 'end', 'station', 'barber', 'service', 'price_thb', 'status', 'source', 'name', 'phone', 'note', 'created_at'];
   const rows = list.map((b) => {
-    const svc = cfg.services.find((s) => s.id === b.serviceId);
+    const svc = bookingService(b, cfg.services);
     const barber = cfg.barbers.find((x) => x.id === b.barberId);
     return [
       b.code, b.date, fmtTime(b.startMin), fmtTime(b.endMin), b.stationId,
