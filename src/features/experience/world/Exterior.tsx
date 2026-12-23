@@ -11,7 +11,7 @@ import { useKit } from './kit';
 import { DoorFrame } from './EntranceDoor';
 import { StorefrontGlazing } from './StorefrontGlazing';
 import { ExteriorVegetation } from './ExteriorVegetation';
-import { DOWNLIGHTS, CANOPY_RISE, STOREFRONT, TROUGH_CENTER, TROUGH_WIDTH, BLADE_SIGN, ENTRANCE_CACTUS } from './storefrontLayout';
+import { DOOR_HINGE_Z, DOWNLIGHTS, CANOPY_RISE, STOREFRONT, TROUGH_CENTER, TROUGH_WIDTH, BLADE_SIGN, ENTRANCE_CACTUS } from './storefrontLayout';
 
 // Neutral single-storey commercial context extends past the exterior camera.
 const BUILDING_HALF_WIDTH = 24;
@@ -29,18 +29,19 @@ const SIGN_CAP = 55;
 // The SVG extrusion runs backward after the X rotation. Seat its rear cap
 // against the fascia and the lower mounting rail without burying the returns.
 const MAIN_SIGN = { x: (STOREFRONT.left + STOREFRONT.right) / 2, y: 3.71, z: FASCIA_FRONT + (SIGN_DEPTH - SIGN_CAP) * SIGN_SCALE / 1829, scale: SIGN_SCALE } as const;
-const NEIGHBOR_WALLS: { x: [number, number]; y: [number, number] }[] = [
-  { x: [-BUILDING_HALF_WIDTH, -5], y: [0, FACADE_HEIGHT] },
-  { x: [5, BUILDING_HALF_WIDTH], y: [0, FACADE_HEIGHT] },
-];
-
-/** Facade pieces around the door (x -2.4..-1.2) and shop windows (see shared STOREFRONT bounds). Wall is z -0.3..0. */
-const FACADE: { x: [number, number]; y: [number, number] }[] = [
-  { x: [-5, STOREFRONT.left], y: [0, FACADE_HEIGHT] },
-  { x: [STOREFRONT.left, STOREFRONT.right], y: [STOREFRONT.top, FACADE_HEIGHT] },
-  { x: [STOREFRONT.right, 5], y: [0, FACADE_HEIGHT] },
-];
-
+const BAY_WIDTH = STOREFRONT.right - STOREFRONT.left;
+const DOOR_WIDTH = STOREFRONT.doorWindowJoin - STOREFRONT.left;
+const RIGHT_SHOP = 5.93;
+const NEIGHBORS = [-17.5, -5.78, RIGHT_SHOP, 17.5].map(center => ({
+  left: center - BAY_WIDTH / 2, right: center + BAY_WIDTH / 2,
+  doorOnRight: center === RIGHT_SHOP,
+}));
+const OPENINGS = [...NEIGHBORS, STOREFRONT].sort((a,b) => a.left - b.left);
+const EDGES = OPENINGS.flatMap(({left,right}) => [left,right]);
+const boundaries = [-BUILDING_HALF_WIDTH, ...EDGES, BUILDING_HALF_WIDTH];
+const FACADE = boundaries.slice(1).map((right,i) => ({
+  x: [boundaries[i], right], y: [i % 2 ? STOREFRONT.top : 0, FACADE_HEIGHT],
+}));
 
 // Folded cladding. The high seam has a narrow crown and sloped returns;
 // two shallow stiffening ribs break up the wider painted pan between seams.
@@ -63,11 +64,11 @@ function FoldedCladding({ lower }: { lower?: THREE.MeshStandardMaterial }) {
         const [a, za] = profile[j-1], [b, zb] = profile[j];
         // Split folds precisely at both jambs. The shallow lower profile
         // clears the existing glazing, wall fittings and contact shadows.
-        const cuts = [a, ...[STOREFRONT.left - x, STOREFRONT.right - x].filter(u => u > a && u < b), b];
+        const cuts = [a, ...EDGES.map(edge => edge - x).filter(u => u > a && u < b), b];
         for (let k = 1; k < cuts.length; k++) {
           const l = cuts[k-1], r = cuts[k];
           const mid = x + (l + r) / 2;
-          const y0 = lower ? (mid > STOREFRONT.left && mid < STOREFRONT.right ? STOREFRONT.top : 0) : split;
+          const y0 = lower ? (OPENINGS.some(o => mid > o.left && mid < o.right) ? STOREFRONT.top : 0) : split;
           for (const [u, y] of [[l,y0],[r,y0],[r,y1],[l,y0],[r,y1],[l,y1]]) {
             const z = za + (zb - za) * (u - a) / (b - a);
             positions.push(x + u, y, lower ? .001 + .68*z : .022 + z);
@@ -91,45 +92,36 @@ function FoldedCladding({ lower }: { lower?: THREE.MeshStandardMaterial }) {
 
 const SLATS: [V3, V3, number?][] = Array.from({ length: Math.floor(BUILDING_WIDTH / 0.15) }, (_, i) => [[-BUILDING_HALF_WIDTH + 0.075 + i * 0.15, 3.305 + CANOPY_RISE, 1.12], [0.045, 0.06, 2.25]]);
 
-const RIGHT_NEIGHBOR_CENTER = STOREFRONT.right + 4;
-const SIDE_DOORS = [-6.45, RIGHT_NEIGHBOR_CENTER];
-const NEIGHBOR_CENTERS = [-17.5, ...SIDE_DOORS, 17.5];
-const PANE_PITCH = 1.6;
-const DIVIDER = STOREFRONT.frameWidth;
-const SIDE_HEIGHT = STOREFRONT.top - STOREFRONT.bottom;
-const SIDE_MID = STOREFRONT.bottom + SIDE_HEIGHT / 2;
-const SIDE_FRAME_Z = .09;
-// Use the shop's full-height jambs and continuous header. Only the door
-// opening trades its floor rail for the brushed threshold and leaf.
-const NEIGHBOR_FRAMES: [V3, V3][] = NEIGHBOR_CENTERS.flatMap(x => {
-  const frames: [V3, V3][] = [];
-  for (let i = -2; i <= 2; i++) {
-    const axis = x + i * PANE_PITCH;
-    frames.push([[axis, SIDE_MID, SIDE_FRAME_Z], [DIVIDER, SIDE_HEIGHT, .13]]);
-    if (i === 2) continue;
-    const mid = axis + PANE_PITCH / 2;
-    const rail: V3 = [PANE_PITCH - DIVIDER, DIVIDER, .13];
-    frames.push([[mid, STOREFRONT.top - DIVIDER / 2, SIDE_FRAME_Z], rail]);
-    if (i !== -1 || !SIDE_DOORS.includes(x)) {
-      frames.push([[mid, STOREFRONT.bottom + DIVIDER / 2, SIDE_FRAME_Z], rail]);
+// Recess each adjacent unit into the same cladding cutout as HOOK.
+const NEIGHBOR_FRAMES: [V3,V3][] = [];
+const NEIGHBOR_PANES: [V3,V3][] = [];
+const trim: [V3,V3][] = [];
+const { top, frameZ, frameWidth } = STOREFRONT;
+for (const {left,right} of OPENINGS) {
+  trim.push([[(left+right)/2, top+.038, .046], [BAY_WIDTH+.205,.077,.105]]);
+  for (const x of [left-.064,right+.064]) trim.push([[x,top/2,.046],[.077,top,.105]]);
+}
+for (const {left, doorOnRight} of NEIGHBORS) {
+  const widths = [...STOREFRONT.bayWidths] as number[];
+  if (doorOnRight) widths.push(DOOR_WIDTH);
+  else widths.unshift(DOOR_WIDTH);
+  const edges = [left];
+  for (const width of widths) edges.push(edges[edges.length - 1] + width);
+  for (const x of edges) NEIGHBOR_FRAMES.push([[x,top/2,frameZ],[frameWidth,top,.13]]);
+  edges.slice(1).forEach((end,i) => {
+    const width = end - edges[i], mid = end - width/2;
+    NEIGHBOR_PANES.push([[mid,top/2,frameZ-.015],[width,top-frameWidth,1]]);
+    const isDoor = i === (doorOnRight ? widths.length - 1 : 0);
+    for (const y of isDoor ? [top-frameWidth/2] : [frameWidth/2,top-frameWidth/2]) {
+      NEIGHBOR_FRAMES.push([[mid,y,frameZ],[width-frameWidth,frameWidth,.13]]);
     }
-  }
-  return frames;
-});
-const NEIGHBOR_PANES: [V3, V3][] = NEIGHBOR_CENTERS.flatMap(center =>
-  [-1.5, -.5, .5, 1.5].map((offset): [V3, V3] => [
-    [center + offset * PANE_PITCH, SIDE_MID, SIDE_FRAME_Z - .015],
-    [PANE_PITCH, SIDE_HEIGHT - DIVIDER, 1],
-  ]),
-);
-const LIT_NEIGHBOR_PANES = NEIGHBOR_PANES.filter((_, i) => i % 4 === 1 || i % 4 === 2);
-const DARK_NEIGHBOR_PANES = NEIGHBOR_PANES.filter((_, i) => i % 4 === 0 || i % 4 === 3);
+  });
+}
 
 /** Extrude the original SVG contours, retaining the exact logo and individual dark returns. */
 function useRaisedLogo() {
   const kit = useKit();
-  const { mats } = kit;
-  const { geometry, face } = useMemo(() => {
+  const { geometry, face, returns } = useMemo(() => {
     const shapes = new SVGLoader().parse(logoSvg).paths.flatMap(path => SVGLoader.createShapes(path));
     const pieces: THREE.BufferGeometry[] = shapes.map(shape => {
       // ExtrudeGeometry expects counterclockwise holes even when the SVG
@@ -187,10 +179,23 @@ function useRaisedLogo() {
     }
     mergeGroups(geometry);
     const face = kit.keep(new THREE.MeshStandardMaterial({ color: '#faf9f4', roughness: 0.45, emissive: '#fff2df', emissiveIntensity: 0.08 }));
-    return { geometry, face };
+    // Keep the white SVG cap clean. Darken the roots of the metal returns
+    // and let their front edges catch daylight, including the H crossbar.
+    const returns = kit.keep(new THREE.MeshStandardMaterial({
+      color: '#45464a', metalness: .38, roughness: .36, vertexColors: true,
+    }));
+    const positions = geometry.getAttribute('position');
+    const colors = new Float32Array(positions.count * 3);
+    for (let i = 0; i < positions.count; i++) {
+      const depth = (positions.getZ(i) * 1829 + SIGN_DEPTH - SIGN_CAP) / SIGN_DEPTH;
+      const intensity = .115 + .885 * THREE.MathUtils.smoothstep(depth, 0, 1);
+      colors.fill(intensity, i * 3, i * 3 + 3);
+    }
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    return { geometry, face, returns };
   }, [kit]);
-  useFrame(() => { face.emissiveIntensity = 0.17 + 0.85 * env.state.signGlow; });
-  return { geometry, material: [face, mats.blackSatin] };
+  useFrame(() => { face.emissiveIntensity = 0.10 + 0.92 * env.state.signGlow; });
+  return { geometry, material: [face, returns] };
 }
 
 // Neutral ambient occlusion at the soffit, wall foot and pavement seam.
@@ -252,10 +257,10 @@ export function Exterior() {
   useFrame(() => {
     wallDaylight.value = THREE.MathUtils.smoothstep(env.sunDir.y, 0, .25);
     mats.neighborGlass.emissiveIntensity = 0.025 + 0.22 * env.state.signGlow;
-    mats.signGlow.opacity = 0.08 + 0.45 * env.state.signGlow;
+    mats.signGlow.opacity = 0.53 * env.state.signGlow;
   });
   const ribMats = useMemo(
-    () => [...FACADE, ...NEIGHBOR_WALLS].map(({ x, y }) => {
+    () => FACADE.map(({ x, y }) => {
       const m = kit.keep(mats.rib.clone());
       const t = kit.keep(mats.rib.map!.clone());
       t.repeat.set((x[1] - x[0]) / 1.2, (y[1] - y[0]) / 1.2);
@@ -267,12 +272,18 @@ export function Exterior() {
       relief.offset.copy(t.offset);
       relief.needsUpdate = true;
       m.bumpMap = relief;
+      // Reuse the linear rib profile for a slightly smoother folded edge.
+      m.roughnessMap = relief;
+      m.roughness = .68;
       // Approximate blocked skylight at fixed facade contacts, retaining direct sun.
       m.onBeforeCompile = shader => {
         shader.vertexShader = 'varying vec3 vFacade;\n' + shader.vertexShader.replace(
           '#include <begin_vertex>', '#include <begin_vertex>\nvFacade = (modelMatrix * vec4(transformed, 1.)).xyz;');
         shader.uniforms.uWallDaylight = wallDaylight;
         shader.fragmentShader = 'uniform float uWallDaylight; varying vec3 vFacade;\n' + shader.fragmentShader.replace(
+          '#include <roughnessmap_fragment>',
+          '#include <roughnessmap_fragment>\nroughnessFactor = .72 - .16 * roughnessFactor;'
+        ).replace(
           '#include <aomap_fragment>', `
           #include <aomap_fragment>
           vec2 wall = vFacade.xy;
@@ -327,19 +338,16 @@ export function Exterior() {
       <Box size={[STOREFRONT.doorWindowJoin - STOREFRONT.left, STOREFRONT.frameWidth, 0.13]} mat={mats.blackSatin} position={[(STOREFRONT.left + STOREFRONT.doorWindowJoin) / 2, STOREFRONT.top - STOREFRONT.frameWidth / 2, STOREFRONT.frameZ]} />
       <Box size={[1.2, 0.015, 0.3]} mat={mats.brushed} position={[-1.8, 0.008, -0.15]} />
 
-      <Box size={[STOREFRONT.right - STOREFRONT.left + .205, .077, .105]} mat={mats.ribEdge} position={[MAIN_SIGN.x, STOREFRONT.top + .038, .046]} />
-      {[STOREFRONT.left - .064, STOREFRONT.right + .064].map(x => (
-        <Box key={x} size={[.077, STOREFRONT.top, .105]} mat={mats.ribEdge} position={[x, STOREFRONT.top / 2, .046]} />
-      ))}
+      <Instances geometry={geo.box} material={mats.ribEdge} items={trim} />
       <StorefrontGlazing />
 
       {/* Projecting blade sign at the entrance. */}
       <Box size={[BLADE_SIGN.width, BLADE_SIGN.height, BLADE_SIGN.depth]} mat={mats.bladeHousing} position={[BLADE_SIGN.x, BLADE_SIGN.y, BLADE_SIGN.z]} />
       <mesh geometry={geo.plane} material={mats.bladeFace} position={[BLADE_SIGN.x - BLADE_SIGN.width / 2 - 0.001, BLADE_SIGN.y, BLADE_SIGN.z]} rotation={[0, -Math.PI / 2, 0]} scale={[BLADE_SIGN.depth, BLADE_SIGN.height, 1]} receiveShadow />
       {/* Mounting plates and standoffs bridge the gap between the cladding and blade box. */}
-      {[BLADE_SIGN.y + BLADE_SIGN.height / 2 - 0.011, BLADE_SIGN.y - 0.255].map(y => <group key={y} position={[BLADE_SIGN.x, y, 0]}>
-        <Box size={[0.15, 0.10, 0.035]} mat={mats.bladeHousing} position={[0, 0, 0.025]} />
-        <Box size={[0.09, 0.045, BLADE_SIGN.z - BLADE_SIGN.depth / 2 + 0.02]} mat={mats.bladeHousing} position={[0, 0, (BLADE_SIGN.z - BLADE_SIGN.depth / 2) / 2]} />
+      {[-0.21, 0.21].map(offset => <group key={offset} position={[BLADE_SIGN.x, BLADE_SIGN.y + offset, 0]}>
+        <Box size={[0.12, 0.08, 0.035]} mat={mats.bladeHousing} position={[0, 0, 0.025]} />
+        <Box size={[0.075, 0.045, BLADE_SIGN.z - BLADE_SIGN.depth / 2 + 0.02]} mat={mats.bladeHousing} position={[0, 0, (BLADE_SIGN.z - BLADE_SIGN.depth / 2) / 2]} />
       </group>)}
 
       {/* Thin shared canopy with close-spaced longitudinal ribs and inset practicals. */}
@@ -354,14 +362,16 @@ export function Exterior() {
       </group>)}
       {/* APR2026 shows dark framing and reflective panels directly behind the letters.
           The extent outside the main opening is unknown. */}
-      <Box size={[5.12, .69, .10]} mat={mats.blackSatin} position={[MAIN_SIGN.x, 3.99, 2.16]} />
-      <Instances geometry={geo.plane} material={mats.upperGlass} cast={false}
-        items={[-1.89, -.63, .63, 1.89].map(dx => [[MAIN_SIGN.x + dx, 3.99, 2.212], [1.21, .59, 1]])} />
-      {/* Narrow rail behind the lower lettering, supported from the fascia. */}
-      <Box size={[2.39, 0.13, 0.07]} mat={mats.blackSatin} position={[MAIN_SIGN.x, 3.275, FASCIA_FRONT - .035]} />
-      <Instances geometry={geo.box} material={mats.blackSatin} items={[-1.09, 0, 1.09].map(offset => [[MAIN_SIGN.x + offset, 3.39, 2.305], [0.045, 0.15, 0.055]])} />
-      <mesh geometry={logo.geometry} material={logo.material} position={[MAIN_SIGN.x, MAIN_SIGN.y, MAIN_SIGN.z]} scale={MAIN_SIGN.scale} castShadow receiveShadow />
-      <mesh geometry={geo.plane} material={mats.signGlow} position={[MAIN_SIGN.x, MAIN_SIGN.y, MAIN_SIGN.z + SIGN_CAP / 1829 * MAIN_SIGN.scale + 0.004]} scale={[MAIN_SIGN.scale * 512 / 400, MAIN_SIGN.scale * 256 / 400, 1]} renderOrder={2} />
+      <group name="StorefrontSign" position={[MAIN_SIGN.x, 0, 0]}>
+        <Box size={[5.12, .69, .10]} mat={mats.blackSatin} position={[0, 3.99, 2.16]} />
+        <Instances geometry={geo.plane} material={mats.upperGlass} cast={false}
+          items={[-1.89, -.63, .63, 1.89].map(dx => [[dx, 3.99, 2.212], [1.21, .59, 1]])} />
+        {/* Narrow rail behind the lower lettering, supported from the fascia. */}
+        <Box size={[2.39, 0.13, 0.07]} mat={mats.blackSatin} position={[0, 3.275, FASCIA_FRONT - .035]} />
+        <Instances geometry={geo.box} material={mats.blackSatin} items={[-1.09, 0, 1.09].map(offset => [[offset, 3.39, 2.305], [0.045, 0.15, 0.055]])} />
+        <mesh geometry={logo.geometry} material={logo.material} position={[0, MAIN_SIGN.y, MAIN_SIGN.z]} scale={MAIN_SIGN.scale} castShadow receiveShadow />
+        <mesh geometry={geo.plane} material={mats.signGlow} position={[0, MAIN_SIGN.y, MAIN_SIGN.z + SIGN_CAP / 1829 * MAIN_SIGN.scale + 0.004]} scale={[MAIN_SIGN.scale * 512 / 400, MAIN_SIGN.scale * 256 / 400, 1]} renderOrder={2} />
+      </group>
 
       <BarberPole />
 
@@ -377,14 +387,12 @@ export function Exterior() {
       <Box size={[1.12, 0.014, 0.56]} mat={mats.blackMatte} position={[-1.8, 0.008, 0.38]} />
 
       {/* Unbranded neighboring units with neutral glazing. */}
-      {NEIGHBOR_WALLS.map(({ x, y }, i) => <Box key={i} size={[x[1] - x[0], y[1] - y[0], 0.3]} mat={ribMats[FACADE.length + i]} position={[(x[0] + x[1]) / 2, (y[0] + y[1]) / 2, -0.15]} />)}
       <Instances geometry={geo.box} material={mats.blackSatin} items={NEIGHBOR_FRAMES} />
-      <Instances geometry={geo.plane} material={mats.upperGlass} items={DARK_NEIGHBOR_PANES} cast={false} />
-      <Instances geometry={geo.plane} material={mats.neighborGlass} items={LIT_NEIGHBOR_PANES} cast={false} />
-      {SIDE_DOORS.map(x => (
-        <group key={x} position={[x - PANE_PITCH, STOREFRONT.bottom, SIDE_FRAME_Z + .033]}>
-          <DoorFrame width={PANE_PITCH} />
-          <Box size={[PANE_PITCH, .015, .18]} mat={mats.brushed} position={[PANE_PITCH / 2, .008, 0]} />
+      <Instances geometry={geo.plane} material={mats.neighborGlass} items={NEIGHBOR_PANES} cast={false} />
+      {NEIGHBORS.map(({left, right, doorOnRight}) => (
+        <group key={left} position={[doorOnRight ? right - DOOR_WIDTH : left, STOREFRONT.bottom, DOOR_HINGE_Z]}>
+          <DoorFrame width={DOOR_WIDTH} />
+          <Box size={[DOOR_WIDTH, .015, .3]} mat={mats.brushed} position={[DOOR_WIDTH / 2, .008, -.15 - DOOR_HINGE_Z]} />
         </group>
       ))}
     </group>

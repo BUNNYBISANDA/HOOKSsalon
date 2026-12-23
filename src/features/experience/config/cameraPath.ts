@@ -8,7 +8,7 @@
  * - `mobilePos` / `mobileTarget`: framing overrides for portrait screens.
  * Sampling (arc-length, monotone timing) lives in ../cameraSampler.ts.
  */
-import { CHAIR_HOLD } from './sceneTimeline';
+import { MENU_VIEW } from './sceneTimeline';
 
 export type V3 = [number, number, number];
 
@@ -26,21 +26,17 @@ export interface CameraKey {
 
 export const CAMERA_KEYS: CameraKey[] = [
   // 01 Outside: street approach from the blade-sign side.
-  { at: 0.0, ease: 0, pos: [-5.4, 1.59, 10.9], target: [-0.38, 2.28, 0], fov: 35, mobilePos: [-3.8, 1.48, 12.2], mobileTarget: [-0.09, 1.48, 0], mobileFov: 43 },
-  { at: 0.27, pos: [-1.4, 1.7, 7.0], target: [-1.5, 1.45, 0], fov: 40, ease: 0.1, mobilePos: [-1.4, 1.6, 8.0], mobileTarget: [-1.5, 0.8, 0] },
+  { at: 0.0, ease: 0, pos: [-5.4, 1.59, 10.9], target: [-0.55, 1.92, 0], fov: 37.5, mobilePos: [-3.8, 1.48, 12.2], mobileTarget: [-0.09, 1.48, 0], mobileFov: 45 },
+  { at: 0.20, pos: [-2.17, 1.6, 7.0], target: [-1.35, 1.49, 0], fov: 39, ease: 0, mobilePos: [-2.05, 1.55, 7.8], mobileTarget: [-1.46, 1.43, 0] },
   // Door transition: approach and pass through the open door
-  { at: 0.38, pos: [-1.62, 1.6, 4.2], target: [-1.8, 1.45, -2], fov: 42, ease: 0 },
-  { at: 0.48, pos: [-1.78, 1.6, -0.9], target: [-0.5, 1.45, -7], fov: 46, ease: 0.15 },
-  // 02 Interior: pass near the entrance and frame the first stations.
-  { at: 0.57, ease: 0.35, pos: [-0.69, 1.6, -2.6], target: [0.05, 1.31, -8.6], fov: 48 },
-  // chair approach: drift toward the hero chair as it turns to face us
-  { at: 0.75, pos: [-1.8, 1.5, -4.1], target: [1.2, 1.0, -4.3], fov: 42, ease: 0.2 },
-  // Finish on the first chair.
-  {
-    at: CHAIR_HOLD, hold: 1 - CHAIR_HOLD, pos: [-2.1, 1.35, -3.9], target: [1.7, 1.12, -3.2], fov: 44,
-    mobilePos: [-2.54, 1.3, -3.9], mobileTarget: [1.7, 1.12, -3.2],
-  },
+  { at: 0.31, pos: [-1.8, 1.6, 4.2], target: [-1.48, 1.47, -2], fov: 42, ease: 0 },
+  { at: 0.48, pos: [-1.78, 1.6, -0.9], target: [-0.67, 1.44, -7], fov: 45, ease: 0 },
+  // Sweep across the row, then settle on station two as the catalogue appears.
+  { at: 0.58, ease: 0, pos: [-1.55, 1.39, -2.65], target: [1.56, 1.01, -6.46], fov: 47,
+    mobilePos: [-1.94, 1.35, -2.68], mobileTarget: [1.28, 1.04, -7.5], mobileFov: 49 },
+  { at: MENU_VIEW, hold: 1 - MENU_VIEW, pos: [-1.36, 1.19, -3.72], target: [1.7, 0.98, -6.4], fov: 42,
+    mobilePos: [-1.56, 1.22, -3.42], mobileTarget: [1.7, 1, -6.4], mobileFov: 42 },
 ];
 
 /** Strength of the pointer parallax (metres) outside vs inside. Kept small to avoid motion sickness. */
-export const PARALLAX = { outside: 0.22, inside: 0.05 };
+export const PARALLAX = { outside: 1.15, inside: 0.14 };

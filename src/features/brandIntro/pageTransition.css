@@ -1,5 +1,5 @@
 /* Scissors page transition: an invisible overlay until a navigation starts. */
-.pt { position: fixed; inset: 0; z-index: 1900; display: none; pointer-events: auto; }
+.pt { position: fixed; inset: 0; z-index: 1900; overflow: clip; display: none; pointer-events: auto; }
 .pt.is-on { display: block; }
 .pt__black { position: absolute; inset: 0; background: #000; }
 .pt__scissors { position: absolute; left: 0; top: 0; overflow: visible; will-change: transform; filter: drop-shadow(0 6px 10px rgba(0,0,0,.45)); }

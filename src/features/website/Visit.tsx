@@ -20,8 +20,7 @@ export function Visit() {
     <section id="visit" className="section section--ruled" aria-labelledby="visit-title">
       <div className="container visit__grid">
         <Reveal className="visit__details">
-          <p className="eyebrow">{t('visitEyebrow')}</p>
-          <h2 id="visit-title" className="h2">{t('visitTitle')}</h2>
+          <h2 id="visit-title" className="h2">{t('navVisit')}</h2>
           <p className="muted">{t('rating', { rating: SHOP.rating.toFixed(1), n: SHOP.reviewCount })}</p>
           <dl className="facts">
             {rows.map(([k, v]) => (

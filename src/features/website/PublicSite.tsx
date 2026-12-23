@@ -13,9 +13,7 @@ import { useSmoothScroll, useTilt } from '@/shared/lib/motion';
 import { Wordmark } from '@/shared/components/Wordmark';
 import { setAppReady } from '@/features/brandIntro';
 import { About } from './About';
-import { Marquee } from './Decor';
 import { Header } from './Header';
-import { Services } from './Services';
 import { StillHero } from './StillHero';
 import { StickyBar } from './StickyBar';
 import { Visit } from './Visit';
@@ -24,14 +22,14 @@ export function PublicSite({ page }: { page: PublicPage }) {
   const { t, lang } = useLang();
   const auth = useAuth();
   const [booked, setBooked] = useState<BookingT | null>(null);
-  useSmoothScroll(true);
   useTilt();
   const capable = useMemo(() => canRunExperience(), []);
   const [glFailed, setGlFailed] = useState(false);
   const home = page === 'home';
   const animated = capable && !glFailed;
+  useSmoothScroll(!(home && animated));
 
-  // plain (non-3D) homepage is usable straight away; the 3D shop reports its own first frame
+  // The WebGL path signals readiness after it presents the shop.
   useEffect(() => { if (home && !animated) setAppReady(true); }, [home, animated]);
 
   // Booking needs a signed-in customer with a complete profile (name, phone, email).
@@ -64,10 +62,8 @@ export function PublicSite({ page }: { page: PublicPage }) {
         {home && (
           <>
             {animated
-              ? <BarberExperience section={null} onFail={() => setGlFailed(true)} />
+              ? <BarberExperience onFail={() => setGlFailed(true)} />
               : <StillHero />}
-            <Marquee />
-            <Services />
             <Visit />
           </>
         )}

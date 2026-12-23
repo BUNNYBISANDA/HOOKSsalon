@@ -1,8 +1,10 @@
 import { parseHash } from '@/app/router';
 
-/** Booking, login and staff must be usable during loading; home plays the intro. */
+/** Play the signature intro on home loads. Deep links go straight to their destination. */
 export function introEligible(): boolean {
-  const page = parseHash(window.location.hash).page;
+  const route = parseHash(window.location.hash);
+  const page = route.page;
+  if (page === 'home') return !route.section && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   return !['admin', 'book', 'login'].includes(page);
 }
 

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { DOOR, LIGHT_BLEND, ramp } from '../config/sceneTimeline';
+import { DOOR, LIGHT_BLEND, chairFocus, ramp } from '../config/sceneTimeline';
 import { progress } from '../progress';
 import { env } from '../environment/envStore';
 import { useKit } from './kit';
@@ -31,7 +31,7 @@ function Downlight({ x, y, z, power, exterior = false }: {
  */
 export function Lighting({ mobile, shadow, probe }: { mobile: boolean; shadow: number; probe: number }) {
   const { gl, scene } = useThree();
-  const { mats } = useKit();
+  const { mats, sconceGlow } = useKit();
   const sun = useRef<THREE.DirectionalLight>(null);
   const hemi = useRef<THREE.HemisphereLight>(null);
   const inside = useRef<THREE.Group>(null);
@@ -45,7 +45,7 @@ export function Lighting({ mobile, shadow, probe }: { mobile: boolean; shadow: n
     const roomEnv = roomTarget.texture;
     scene.environment = roomEnv;
     mats.mirror.envMap = roomEnv;
-    mats.mirror.envMapIntensity = 0.75;
+    mats.mirror.envMapIntensity = 0.88;
     mats.mirror.needsUpdate = true;
     scene.environmentIntensity = 0.42;
     const previousShadowUpdate = gl.shadowMap.autoUpdate;
@@ -68,10 +68,13 @@ export function Lighting({ mobile, shadow, probe }: { mobile: boolean; shadow: n
   useFrame(() => {
     const k = ramp(progress.value, LIGHT_BLEND.start, LIGHT_BLEND.end); // 0 outside → 1 inside
     const e = env.state;
+    const focus = chairFocus(progress.value);
+    const fill = 1 - .992 * focus;
+    sconceGlow.value = fill;
     // Outdoors follows the live environment; indoors settles to the same fixed shop lighting at any hour,
     // so walking through the door never produces a lighting jump.
     if (sun.current) {
-      sun.current.intensity = e.sunIntensity * (1 - 0.33 * k);
+      sun.current.intensity = e.sunIntensity * (1 - 0.33 * k) * fill;
       sun.current.color.copy(e.sunColor);
       sun.current.position.copy(env.lightDir).multiplyScalar(17.5);
     }
@@ -85,12 +88,15 @@ export function Lighting({ mobile, shadow, probe }: { mobile: boolean; shadow: n
       previous.door = door;
     }
     if (hemi.current) {
-      hemi.current.intensity = THREE.MathUtils.lerp(e.hemiIntensity, 0.25, k);
+      hemi.current.intensity = THREE.MathUtils.lerp(e.hemiIntensity, 0.52, k) * fill;
       hemi.current.color.copy(e.hemiSky);
       hemi.current.groundColor.copy(e.hemiGround);
     }
-    gl.toneMappingExposure = THREE.MathUtils.lerp(e.exposure, 1.05, k);
-    scene.environmentIntensity = THREE.MathUtils.lerp(e.envIntensity, 0.22, k);
+    gl.toneMappingExposure = THREE.MathUtils.lerp(e.exposure, 1.12, k);
+    scene.environmentIntensity = THREE.MathUtils.lerp(e.envIntensity, 0.44, k) * (1 - .87 * focus);
+    mats.mirror.envMapIntensity = .88 * fill;
+    mats.bulb.emissiveIntensity = 3 * fill;
+    mats.bulbWarm.emissiveIntensity = 2.2 * fill;
     const bg = scene.background as THREE.Color | null;
     if (bg && bg.isColor) bg.copy(e.skyHorizon);
     const fog = scene.fog as THREE.Fog | null;
@@ -99,11 +105,22 @@ export function Lighting({ mobile, shadow, probe }: { mobile: boolean; shadow: n
     const exposure = ramp(progress.value, 0.27, 0.45);
     // Approximate diffuse ceiling bounce without reintroducing specular
     // sources above the pendant shades or outside the shop.
-    mats.ceiling.emissive.copy(mats.ceiling.color).multiplyScalar(.32 * e.interiorBoost);
-    mats.wall.emissive.copy(mats.wall.color).multiplyScalar(.15 * e.interiorBoost);
+    mats.ceiling.emissive.copy(mats.ceiling.color).multiplyScalar(.32 * e.interiorBoost * fill);
+    mats.wall.emissive.copy(mats.wall.color).multiplyScalar((.15 + .1 * exposure) * e.interiorBoost * fill);
     if (inside.current) {
       const s = (0.62 + 0.38 * exposure) * e.interiorBoost / 0.9;
-      inside.current.children.forEach((l) => { const L = l as THREE.SpotLight; L.intensity = (L.userData.base as number) * s; });
+      for (const child of inside.current.children) {
+        const light = child as THREE.SpotLight;
+        light.intensity = light.userData.base * s * fill;
+        if (light.position.z !== PENDANTS[1].z) continue;
+        // Narrow the actual lamp above the second seat. Keep the same light
+        // count during the transition to avoid recompiling scene materials.
+        light.intensity += 34 * focus;
+        light.angle = THREE.MathUtils.lerp(1.39, .47, focus);
+        light.penumbra = THREE.MathUtils.lerp(.38, .63, focus);
+        light.target.position.x = THREE.MathUtils.lerp(PENDANTS[1].x, 1.76, focus);
+        light.target.updateMatrixWorld();
+      }
     }
 
   });
@@ -128,8 +145,8 @@ export function Lighting({ mobile, shadow, probe }: { mobile: boolean; shadow: n
         shadow-camera-far={45}
       />
       <group ref={inside}>
-        {PENDANTS.map(({ x, z, warm }, i) => (!mobile || i % 2 === 0) &&
-          <Downlight key={z} x={x} y={2.36} z={z} power={warm ? 8 : 12} />)}
+        {PENDANTS.map(({ x, z, warm }, i) => (!mobile || i === 1 || i % 2 === 0) &&
+          <Downlight key={z} x={x} y={2.36} z={z} power={mobile && i === 1 ? 0 : warm ? 9 : 14} />)}
       </group>
       {DOWNLIGHTS.map(({ x, y, z }) =>
         <Downlight key={x} x={x} y={y - .026} z={z} power={5.5} exterior />)}

@@ -28,7 +28,9 @@ insert into public.service_components (service_id, component) values
   ('wash-set','wash'), ('wash-set','set'),
   ('hair-tattoo','cut'), ('hair-tattoo','tattoo'),
   ('gray-dye','cut'), ('gray-dye','dye'),
-  ('perm-curly','perm'), ('perm-volume','perm'), ('perm-twist','perm');
+  ('perm-curly','perm'), ('perm-curly','cut'), ('perm-curly','wash'),
+  ('perm-volume','perm'), ('perm-volume','cut'), ('perm-volume','wash'),
+  ('perm-twist','perm'), ('perm-twist','cut'), ('perm-twist','wash');
 
 -- 2. The services of each booking, with the price/duration at booking time.
 create table public.booking_services (

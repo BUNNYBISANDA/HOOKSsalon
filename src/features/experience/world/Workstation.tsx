@@ -1,5 +1,5 @@
 import type { V3 } from '../config/cameraPath';
-import { Box, Cyl, Instances } from './parts';
+import { Box, ContactBlob, Cyl, Instances } from './parts';
 import { useKit } from './kit';
 
 /** One station on the right wall: numbered mirror, capsule sconces, open cabinet and tools. */
@@ -21,6 +21,7 @@ export function Workstation({ z, n }: { z: number; n: number }) {
           </mesh>
         </group>
       ))}
+      <ContactBlob position={at(4.67, 0)} size={[1.15, 2.15]} />
       {/* Open-front work cabinet with side supports and shallow tool drawer. */}
       <Box size={[0.5, 0.04, 1.35]} mat={mats.blackSatin} position={at(4.74, 0.9)} />
       <Instances geometry={geo.box} material={mats.blackMatte} items={[

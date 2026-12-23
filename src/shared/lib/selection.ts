@@ -8,13 +8,26 @@
  */
 import type { Service } from '@/shared/types';
 
-/**
- * Optional per-service components. Left empty on purpose: the owner wants selection to be free (any services
- * can be combined). Add entries here to make overlapping packages exclude each other again.
- */
-export const COMPONENTS: Record<string, readonly string[]> = {};
+export const COMPONENTS: Record<string, readonly string[]> = {
+  cut: ['cut'],
+  'cut-wash': ['cut', 'wash'],
+  'cut-shave': ['cut', 'razor'],
+  'cut-wash-shave': ['cut', 'wash', 'razor'],
+  'kids-1-5': ['cut', 'kids-1-5'],
+  'kids-6-12': ['cut', 'kids-6-12'],
+  'wash-set': ['wash', 'wash-set'],
+  'hair-tattoo': ['cut', 'hair-tattoo'],
+  'gray-dye': ['cut', 'gray-dye'],
+  'perm-curly': ['cut', 'wash', 'perm-curly'],
+  'perm-volume': ['cut', 'wash', 'perm-volume'],
+  'perm-twist': ['cut', 'wash', 'perm-twist'],
+};
 
 const parts = (id: string): readonly string[] => COMPONENTS[id] ?? [];
+
+export function washCoveredByPerm(selected: readonly string[], incoming: string) {
+  return incoming === 'wash-set' && selected.some(id => id.startsWith('perm-') && parts(id).includes('wash'));
+}
 
 /** True when the two services include a common component (a service always overlaps itself). */
 export function overlap(a: string, b: string): boolean {
@@ -26,6 +39,26 @@ export function overlap(a: string, b: string): boolean {
 /** The already-selected services that `incoming` would double up with. */
 export function conflictsWith(selected: readonly string[], incoming: string): string[] {
   return selected.filter((id) => id !== incoming && overlap(id, incoming));
+}
+
+/** A new package replaces overlapping choices while preserving compatible extras. */
+export function toggleSelection(selected: readonly string[], incoming: string, multi: boolean, services?: readonly Service[]): string[] {
+  if (selected.includes(incoming)) return selected.filter(id => id !== incoming);
+  if (!multi) return [incoming];
+  if (washCoveredByPerm(selected, incoming)) return [...selected];
+  // Use existing menu prices and durations. Wash + set supplies the one wash.
+  const withSet = incoming === 'wash-set' || selected.includes('wash-set');
+  const pkg = incoming === 'wash-set'
+    ? selected.find(id => id === 'cut-wash' || id === 'cut-wash-shave')
+    : incoming;
+  if (withSet && (pkg === 'cut-wash' || pkg === 'cut-wash-shave')) {
+    const base = pkg === 'cut-wash' ? 'cut' : 'cut-shave';
+    if (!services || services.some(s => s.id === base)) {
+      const extras = selected.filter(id => !overlap(id, base) && !overlap(id, 'wash-set'));
+      return [base, 'wash-set', ...extras];
+    }
+  }
+  return [...selected.filter(id => !overlap(id, incoming)), incoming];
 }
 
 /** Keep a selection in catalogue order, without duplicates or unknown services. */
@@ -40,7 +73,10 @@ export function normalize(ids: readonly string[], services: readonly Service[]):
  */
 export function sanitize(ids: readonly string[], services: readonly Service[], multi: boolean): string[] {
   const out: string[] = [];
-  for (const id of normalize(ids, services)) {
+  const known = normalize(ids, services);
+  for (const id of known) {
+    // Old drafts can list Wash + set before the perm in catalogue order.
+    if (washCoveredByPerm(known, id)) continue;
     if (out.some((o) => overlap(o, id))) continue;
     out.push(id);
   }

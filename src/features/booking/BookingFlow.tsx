@@ -4,7 +4,7 @@ import { SHOP } from '@/shared/config/shop';
 import { logBookingEmails, notifyBookingConfirmed, notifyOwnerNewBooking } from '@/services/automation/notifications';
 import { useAuth } from '@/services/auth';
 import { BookingError, repo } from '@/services/data';
-import { composite, sanitize, summarize } from '@/shared/lib/selection';
+import { composite, sanitize, summarize, toggleSelection } from '@/shared/lib/selection';
 import { slotStarts, slotState } from '@/shared/lib/availability';
 import type { Interval, SlotState } from '@/shared/lib/availability';
 import { fmtDuration, fmtPrice } from '@/shared/lib/format';
@@ -220,8 +220,7 @@ export function BookingFlow({ onBooked }: { onBooked: (b: Booking) => void }) {
 
   const toggleService = (s: Service) => {
     setNotice(null);
-    if (serviceIds.includes(s.id)) setServiceIds(serviceIds.filter((x) => x !== s.id));
-    else setServiceIds(multi ? [...serviceIds, s.id] : [s.id]);
+    setServiceIds(ids => toggleSelection(ids, s.id, multi, cfg?.services));
   };
   const removeService = (id: string) => { setNotice(null); setServiceIds((ids) => ids.filter((x) => x !== id)); };
   const pickDate = (d: string) => { setNotice(null); setError(null); setDate(d); };

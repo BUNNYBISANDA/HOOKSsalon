@@ -1,6 +1,5 @@
 import { AsciiReveal } from 'ascii-reveal';
 import interiorImg from '@/assets/images/interior.webp';
-import outsideImg from '@/assets/images/outsideshop.webp';
 import { SHOP } from '@/shared/config/shop';
 import { fmtTime } from '@/shared/lib/time';
 import { useLang } from '@/shared/i18n/LangContext';
@@ -41,7 +40,6 @@ export function About() {
       <Gallery
         label="Photos"
         photos={[
-          { src: outsideImg, alt: t('altOutside') },
           { src: interiorImg, alt: t('altInside') },
           // add more photos here: { src: someImg, alt: '...' }
         ]}

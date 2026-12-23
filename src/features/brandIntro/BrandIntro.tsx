@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import { useLang } from '@/shared/i18n/LangContext';
 import { getLenis } from '@/shared/lib/motion';
-import { LOGO_IN_STAGE, ScissorsLogo } from './ScissorsLogo';
+import { LOGO_IN_STAGE, LoadingScissors, ScissorsLogo } from './ScissorsLogo';
 import type { ScissorsLogoHandle } from './ScissorsLogo';
 import { T, TOTAL, easeInOut, scene } from './introTimeline';
 import './brandIntro.css';
@@ -19,7 +19,7 @@ export interface IntroController {
   forceReveal(): void;
 }
 
-const MAX_WAIT_MS = 9000;     // after the logo is complete, never wait longer than this for the app
+const MAX_WAIT_MS = 9000;     // upper bound for the loading snips
 const HARD_LIMIT_MS = 20000;  // absolute ceiling: the visitor is never stuck on black
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
@@ -29,10 +29,8 @@ const seg = (t: number, a: number, b: number) => clamp01((t - a) / (b - a));
  * Full-screen brand intro: barber scissors become the HOOK MENCLUB logo, then the logo flies onto the real
  * header logo (FLIP) while the black lifts off the page.
  *
- * Two independent conditions gate the handover — the animation reaching its hold (T.reveal[0]) and
- * `appReady` (first usable homepage / 3D frame). The page behind the overlay loads in parallel from the
- * moment this mounts. If the app is slow the finished logo just breathes; if it never reports, a timeout
- * reveals the page anyway.
+ * During loading, the two halves cut on compositor layers. The next open pose
+ * hands off to the original timeline after the first usable frame.
  */
 export function BrandIntro({ appReady, onDone }: { appReady: boolean; onDone: () => void }) {
   const { t: tr } = useLang();
@@ -40,14 +38,13 @@ export function BrandIntro({ appReady, onDone }: { appReady: boolean; onDone: ()
   const bgEl = useRef<HTMLDivElement>(null);
   const stageEl = useRef<HTMLDivElement>(null);
   const logo = useRef<ScissorsLogoHandle>(null);
-  const actionsEl = useRef<HTMLDivElement>(null);
 
   // everything the loop reads lives in refs so the effect below runs exactly once per mount
   const ready = useRef(appReady);
   ready.current = appReady;
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
-  const clock = useRef({ t: 0, paused: false, speed: 1, hold: 0, forced: false, done: false, leaving: false, flip: null as null | FlipPlan });
+  const clock = useRef({ t: 0, paused: false, speed: 1, forced: false, done: false, leaving: false, flip: null as null | FlipPlan });
   const control = useRef<IntroController | null>(null);
 
   const finish = useCallback((fade: boolean) => {
@@ -82,11 +79,16 @@ export function BrandIntro({ appReady, onDone }: { appReady: boolean; onDone: ()
     c.flip = null;
 
     const stage = stageEl.current!;
+    let released = false;
+    const releaseScene = () => {
+      if (released) return;
+      released = true;
+      window.dispatchEvent(new Event('hook:logo-settled'));
+    };
     const apply = () => {
       const t = c.t;
       const frame = scene(t);
       logo.current?.render(frame);
-      if (actionsEl.current) actionsEl.current.style.opacity = String(1 - seg(t, T.reveal[0], T.reveal[0] + 0.15));
 
       if (t > T.reveal[0]) {
         c.flip = planFlip(stage, rootEl.current ?? document.documentElement); // re-measured every frame: header position/size can change while it plays
@@ -122,6 +124,22 @@ export function BrandIntro({ appReady, onDone }: { appReady: boolean; onDone: ()
       staticSince = started;
     }
 
+    const cutting = !reduced && !c.paused;
+    stage.classList.toggle('is-cutting', cutting);
+    const halves = cutting ? Array.from(stage.querySelectorAll('.bi__half'), (half, index) =>
+      half.animate([
+        { transform: 'rotate(0deg)', easing: 'ease-in-out' },
+        { transform: 'rotate(' + (index ? -14 : 14) + 'deg)', offset: .42, easing: 'ease-in-out' },
+        { transform: 'rotate(0deg)' },
+      ], { duration: 420, iterations: Infinity })) : [];
+    let loading = cutting;
+    let finishingCut = false;
+    const endCuts = () => {
+      loading = false;
+      stage.classList.remove('is-cutting');
+      halves.forEach(a => a.cancel());
+    };
+
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
       if (c.done) return;
@@ -129,7 +147,7 @@ export function BrandIntro({ appReady, onDone }: { appReady: boolean; onDone: ()
       last = now;
       const waited = now - started;
 
-      const appOk = ready.current || c.forced || (waited > MAX_WAIT_MS + T.holdEnd * 1000);
+      const appOk = ready.current || c.forced || waited > MAX_WAIT_MS;
       if (waited > HARD_LIMIT_MS) { finish(true); return; }
 
       if (reduced) {
@@ -137,12 +155,22 @@ export function BrandIntro({ appReady, onDone }: { appReady: boolean; onDone: ()
         return;
       }
 
-      if (!c.paused) c.t += dt * c.speed;
-      // complete logo, app not ready yet → hold, with an almost imperceptible breath
-      const holding = !appOk && !c.paused && c.t >= T.holdEnd;
-      if (holding) { c.t = T.holdEnd; c.hold += dt; }
+      if (loading) {
+        if (!c.paused && !c.forced) {
+          if (!appOk) return;
+          // Finish the current cut before the blades turn into the K.
+          if (!finishingCut) {
+            const cycle = halves[0].effect?.getComputedTiming().currentIteration ?? 0;
+            halves.forEach(a => a.effect?.updateTiming({ iterations: cycle + 1 }));
+            finishingCut = true;
+          }
+          if (halves[0].playState !== 'finished') return;
+          c.t = T.snip[0];
+        }
+        endCuts();
+      } else if (!c.paused) c.t += dt * c.speed;
+      if (c.t >= T.settled) releaseScene();
       apply();
-      if (holding) stage.style.transform = `scale(${1 + Math.sin(c.hold * 2.2) * 0.006})`;
       if (c.t >= TOTAL && !c.paused) finish(false);
     };
     apply();
@@ -160,18 +188,20 @@ export function BrandIntro({ appReady, onDone }: { appReady: boolean; onDone: ()
       setPaused: (p) => { c.paused = p; },
       getSpeed: () => c.speed,
       setSpeed: (s) => { c.speed = s; },
-      replay: () => { c.t = 0; c.hold = 0; c.paused = false; c.forced = false; c.done = false; c.flip = null; rootEl.current?.classList.remove('is-leaving'); apply(); },
+      replay: () => { c.t = 0; c.paused = false; c.forced = false; c.done = false; c.flip = null; rootEl.current?.classList.remove('is-leaving'); apply(); },
       forceReveal: () => { c.forced = true; if (c.t < T.holdEnd) c.t = T.holdEnd; },
     };
 
     if (import.meta.env.DEV) (window as unknown as { __intro?: IntroController }).__intro = control.current!;
 
     return () => {
+      endCuts();
       cancelAnimationFrame(raf);
       window.clearTimeout(hardStop);
       window.removeEventListener('resize', onResize);
       lenis?.start();
       html.removeAttribute('data-intro');
+      queueMicrotask(() => { if (!html.dataset.intro) releaseScene(); });
       stage.style.transform = '';
     };
   }, [finish]);
@@ -181,11 +211,9 @@ export function BrandIntro({ appReady, onDone }: { appReady: boolean; onDone: ()
       <div ref={bgEl} className="bi__bg" />
       <div ref={stageEl} className="bi__stage">
         <ScissorsLogo ref={logo} />
+        <LoadingScissors />
       </div>
-      <div ref={actionsEl} className="bi__actions">
-        <button type="button" className="bi__btn" onClick={() => finish(true)}>{tr('introSkip')}</button>
-        <a className="bi__btn" href="#/book" onClick={() => finish(false)}>{tr('ctaBookNow')}</a>
-      </div>
+      <button type="button" className="bi__skip" aria-label={tr('introSkip')} onClick={() => finish(true)} />
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { AuthPage } from '@/features/auth';
 import { PublicSite } from '@/features/website/PublicSite';
 import { BrandIntro, PageTransition, introEligible, setAppReady, useAppReady } from '@/features/brandIntro';
-import { getHashParam, useRoute } from './router';
+import { getHashParam, scrollToSection, useRoute } from './router';
 
 // The staff workspace is only needed by staff: keep it out of the public site's first load.
 const AdminApp = lazy(() => import('@/features/admin/AdminApp').then((m) => ({ default: m.AdminApp })));
@@ -11,7 +11,7 @@ export function App() {
   const route = useRoute();
   const section = route.page === 'home' ? route.section : null;
   const firstRender = useRef(true);
-  // Expose booking and the photographic poster immediately on arrival.
+  // Run the intro once per page load, never on in-app navigation.
   const [intro, setIntro] = useState(() => introEligible());
   const appReady = useAppReady();
   useEffect(() => { if (route.page !== 'home') setAppReady(true); }, [route.page]); // the shop reports its own readiness
@@ -22,7 +22,7 @@ export function App() {
     const initial = firstRender.current;
     firstRender.current = false;
     if (section) {
-      const timer = setTimeout(() => document.getElementById(section)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+      const timer = setTimeout(() => scrollToSection(section), 80);
       return () => clearTimeout(timer);
     }
     if (!initial) window.scrollTo(0, 0);

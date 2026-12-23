@@ -40,7 +40,10 @@ export function useRoute(): Route {
 
 /** Scroll to a home-page section. */
 export function scrollToSection(id: string) {
-  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const target = document.getElementById(id);
+  if (!target) return;
+  if (id === 'services' && !target.dispatchEvent(new Event('hook:show-prices', { cancelable: true }))) return;
+  target.scrollIntoView({ behavior: id === 'services' || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
 }
 
 /** Query value from the hash, e.g. `#/book?service=cut` → getHashParam('service') === 'cut'. */

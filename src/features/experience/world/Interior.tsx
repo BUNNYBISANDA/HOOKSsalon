@@ -1,6 +1,6 @@
-﻿import { useMemo, useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { ramp } from '../config/sceneTimeline';
+import { chairFocus, ramp } from '../config/sceneTimeline';
 import { progress } from '../progress';
 import * as THREE from 'three';
 import type { V3 } from '../config/cameraPath';
@@ -56,6 +56,9 @@ export function Pendants() {
   }, [kit]);
   useFrame(() => {
     const opacity = ramp(progress.value, 0.33, 0.455);
+    const fill = 1 - .978 * chairFocus(progress.value);
+    materials.bulb.emissiveIntensity = 3 * fill;
+    materials.bulbWarm.emissiveIntensity = 2.2 * fill;
     fixtures.current!.visible = opacity > 0;
     for (const material of Object.values(materials)) {
       material.opacity = opacity;

@@ -1,6 +1,6 @@
 import { forwardRef, useImperativeHandle, useMemo, useRef } from 'react';
 import logoSvg from '../../../HOOK-MENCLUB.svg?raw';
-import { LOGO_BOX, STAGE, pointsAttr, ringPath } from './introTimeline';
+import { LOGO_BOX, STAGE, T, pointsAttr, ringPath, scene } from './introTimeline';
 import type { BladeFrame, Frame, RingFrame, ShankFrame } from './introTimeline';
 
 /** The official brand paths, read straight from HOOK-MENCLUB.svg so the finished logo is the real artwork. */
@@ -166,3 +166,29 @@ export const LOGO_IN_STAGE = {
   w: LOGO_BOX.w / STAGE.w,
   h: LOGO_BOX.h / STAGE.h,
 };
+
+/** Independent compositor layers keep cutting while WebGL compiles on the main thread.
+ * Both halves use the exact pose at the beginning of the logo's final snip. */
+export function LoadingScissors() {
+  const pose = scene(T.snip[0]);
+  const { x, y, r } = pose.pivot;
+  const origin = (x - STAGE.x) / STAGE.w * 100 + '% ' + (y - STAGE.y) / STAGE.h * 100 + '%';
+  return (
+    <div className="bi__cut" aria-hidden="true">
+      {(['B', 'A'] as const).map(side => (
+        <div key={side} className="bi__half" style={{ transformOrigin: origin }}>
+          <svg viewBox={[STAGE.x, STAGE.y, STAGE.w, STAGE.h].join(' ')} fill="url(#bi-metal)" strokeLinejoin="round">
+            <polygon points={pointsAttr(pose[`blade${side}`].pts)} stroke="#000" strokeOpacity=".55" strokeWidth="2.5" />
+            <polygon points={pointsAttr(pose[`blade${side}`].bevel)} fill="white" opacity=".55" />
+            <polygon points={pointsAttr(pose[`shank${side}`].pts)} stroke="#000" strokeOpacity=".4" strokeWidth="2" />
+            <path d={ringPath(pose[`ring${side}`])} fillRule="evenodd" stroke="#000" strokeOpacity=".5" strokeWidth="3" />
+            {side === 'A' && <>
+              <circle cx={x} cy={y} r={r} stroke="black" strokeOpacity=".6" strokeWidth="3" />
+              <circle cx={x-r*.28} cy={y-r*.3} r={r*.26} fill="white" opacity=".7" />
+            </>}
+          </svg>
+        </div>
+      ))}
+    </div>
+  );
+}

@@ -173,6 +173,17 @@ await test('reminders: 24h and 2h windows, sent once, never after start', async 
 // ---------- 3D walkthrough: camera motion & timeline ----------
 const CP = await import('./helpers/cameraPath');
 const TL = await import('@/features/experience/config/sceneTimeline');
+const { catalogueLayout } = await import('@/features/experience/config/catalogueLayout');
+
+await test('walkthrough layout: a snapped desktop window keeps the chair alongside both menu columns', () => {
+  for (const width of [860, 945, 1024, 1366, 1905]) {
+    const { stacked, space } = catalogueLayout(width);
+    assert.equal(stacked, false);
+    const menu = width * .97 - space;
+    assert.ok(space >= 290 && menu >= 540 && menu <= 1120);
+  }
+  assert.deepEqual(catalogueLayout(390), { stacked: true, space: 390 });
+});
 
 for (const portrait of [false, true]) {
   const label = portrait ? 'portrait' : 'desktop';
@@ -180,7 +191,7 @@ for (const portrait of [false, true]) {
   await test(`walkthrough camera (${label}): responds immediately and keeps moving until the chair`, () => {
     assert.ok(pts[1].distanceTo(pts[0]) > 0);
     const step = Math.round(CP.N * .02);
-    for (let i = step; i < TL.CHAIR_HOLD * CP.N; i += step)
+    for (let i = step; i < TL.MENU_VIEW * CP.N; i += step)
       assert.ok(pts[i].distanceTo(pts[i - step]) > .0001, `camera stalled at ${i / CP.N}`);
   });
   await test(`walkthrough camera (${label}): no sudden acceleration between keys`, () => {
@@ -195,14 +206,18 @@ for (const portrait of [false, true]) {
     const d = CP.doorWhenReached(pts, 0.6);
     assert.ok(d.open >= 0.99, `door only ${(d.open * 100).toFixed(0)}% open at p=${d.p.toFixed(3)}`);
   });
-  await test(`walkthrough camera (${label}): final shot is stable from 98.5% to 100%`, () => {
-    const a = pts[Math.round(0.986 * CP.N)], b = pts[CP.N];
+  await test(`walkthrough camera (${label}): the automatic finish starts just inside the entrance`, () => {
+    const z = pts[Math.round(TL.SHOP_ENTRY * CP.N)].z;
+    assert.ok(z <= 0 && z > -.1, 'handoff must happen within 10 cm of the doorway');
+  });
+  await test(`walkthrough camera (${label}): camera stops when the menu opens`, () => {
+    const a = pts[Math.round(TL.MENU_VIEW * CP.N)], b = pts[CP.N];
     assert.ok(a.distanceTo(b) < 1e-6);
   });
   await test(`walkthrough camera (${label}): stays near the first stations through the final hold`, () => {
     assert.ok(pts.every(p => p.z >= -5), 'camera travels too far down the shop');
-    const service = pts[Math.round(TL.CHAIR_HOLD * CP.N)];
-    assert.ok(pts.slice(Math.round(TL.CHAIR_HOLD * CP.N)).every(p => p.distanceTo(service) < 1e-6));
+    const service = pts[Math.round(TL.MENU_VIEW * CP.N)];
+    assert.ok(pts.slice(Math.round(TL.MENU_VIEW * CP.N)).every(p => p.distanceTo(service) < 1e-6));
   });
 }
 
@@ -231,19 +246,57 @@ await test('storefront door sweep clears blade, cactus and planter envelopes', a
   }
 });
 
-await test('walkthrough: the catalogue covers the interior, the welcome only appears at the final chair shot', () => {
+await test('walkthrough: the doorway glide inherits speed, never overshoots and comes to rest', () => {
+  for (const from of [TL.SHOP_ENTRY, .51, .64]) {
+    for (const speed of [0, .07, .32, .8, 2.5]) {
+      const at = (ms: number) => TL.seatLanding(ms, from, speed);
+      assert.equal(at(0), from);
+      assert.ok(Math.abs((at(.01) - from) * 100000 - speed) < .001);
+      let prev = from;
+      for (let ms = 5; ms <= 1500; ms += 5) {
+        const p = at(ms);
+        assert.ok(p >= prev && p <= TL.MENU_VIEW);
+        if (p === TL.MENU_VIEW && prev < p) assert.ok(p - prev < .00001);
+        prev = p;
+      }
+      assert.equal(prev, TL.MENU_VIEW);
+    }
+  }
+});
+
+await test('walkthrough: the tour brakes smoothly into the menu from any exterior start', () => {
+  for (const from of [0, 0.25, 0.479]) {
+    const duration = 5500 * (1 - from / TL.MENU_VIEW);
+    const at = (ms: number) => TL.menuTourProgress(ms, from);
+    const t = (duration - 320) / duration;
+    assert.equal(at(duration - 320), from + (TL.MENU_VIEW - from) * t * t * (2 - t));
+    let step = Infinity;
+    for (let ms = -300; ms <= 320; ms += 20) {
+      const delta = at(duration + ms) - at(duration + ms - 20);
+      assert.ok(delta > 0 && delta < step);
+      step = delta;
+    }
+    assert.ok(step < 0.000005);
+    assert.equal(at(duration + 320), TL.MENU_VIEW);
+    assert.equal(at(duration + 500), TL.MENU_VIEW);
+  }
+});
+
+await test('walkthrough: the menu stays visible until the stage scrolls away', () => {
   for (const [name, range] of Object.entries(TL.OVERLAYS)) {
-    if (name === 'catalogue' || name === 'greeting') continue;
+    if (name === 'catalogue') continue;
     assert.ok(range[3] <= TL.LIGHT_BLEND.end, `${name} must be gone before the camera is inside`);
   }
   const cat = TL.OVERLAYS.catalogue;
   assert.ok(cat[0] >= TL.LIGHT_BLEND.end, 'catalogue starts once the camera is through the door');
-  assert.ok(cat[3] < TL.HERO_CHAIR.end, 'catalogue is gone before the chair close-up');
-  assert.ok(cat[3] < TL.CHAIR_HOLD);
-  assert.ok(TL.SCENES.every(scene => scene.at < TL.CHAIR_HOLD));
-  const greet = TL.OVERLAYS.greeting;
-  assert.ok(greet[0] >= cat[3], 'welcome starts after the catalogue is gone');
-  assert.ok(greet[1] <= TL.CHAIR_HOLD, 'welcome is fully shown by the final chair hold');
+  const turn = (p: number) => TL.ramp(p, TL.MENU_CHAIR.start, TL.MENU_CHAIR.end);
+  assert.ok(turn(TL.DOOR.end) > 0 && turn(TL.DOOR.end) < 0.1, 'chair begins gently as door opens');
+  assert.ok(turn(TL.LIGHT_BLEND.end) > 0.4, 'chair is already turning on entry');
+  assert.ok(TL.MENU_CHAIR.end <= cat[1], 'chair faces the visitor by the menu stop');
+  assert.equal(cat[1], TL.MENU_VIEW);
+  assert.equal(TL.fade(1, cat), 1);
+  assert.ok(TL.SCENES.every(scene => scene.at <= TL.MENU_VIEW));
+  assert.equal(TL.fade(TL.MENU_VIEW, TL.OVERLAYS.intro), 0);
 });
 
 
@@ -494,6 +547,15 @@ await test('client weather service: unreachable endpoint resolves to null instea
   } finally { globalThis.fetch = realFetch; }
 });
 
+await test('station two: spotlight fades in during the swivel and reverses with the walkthrough', () => {
+  assert.equal(TL.chairFocus(0), 0);
+  assert.equal(TL.chairFocus(TL.MENU_CHAIR.start), 0);
+  assert.equal(TL.chairFocus(TL.MENU_CHAIR.end), 1);
+  assert.equal(TL.chairFocus(TL.MENU_VIEW), 1);
+  assert.ok(TL.chairFocus(.55) > 0 && TL.chairFocus(.55) < 1);
+  for (let i = 70; i > 0; i--) assert.ok(TL.chairFocus(i / 100) >= TL.chairFocus((i - 1) / 100));
+});
+
 // ---- Brand intro: scissors → logo timeline (pure function of time) ----
 const IT = await import('@/features/brandIntro/introTimeline');
 
@@ -587,10 +649,52 @@ await test('admin overview KPIs: only real data, no-shows and cancellations excl
 const SEL = await import('@/shared/lib/selection');
 const { DEFAULT_SERVICES } = await import('@/services/data/defaults');
 
-await test('selection: any services can be combined (no overlap rules)', () => {
-  assert.deepEqual(SEL.conflictsWith(['cut'], 'cut-wash'), []);
-  assert.deepEqual(SEL.conflictsWith(['perm-curly'], 'perm-twist'), []);
-  assert.deepEqual(SEL.conflictsWith(['cut'], 'cut'), []);
+await test('selection: a single customer cannot book two cuts or two washes', () => {
+  const cuts = DEFAULT_SERVICES.filter(s => s.id !== 'wash-set');
+  for (const a of cuts) for (const b of cuts) {
+    assert.ok(SEL.overlap(a.id, b.id));
+  }
+  assert.deepEqual(SEL.conflictsWith(['cut', 'wash-set'], 'cut-wash'), ['cut', 'wash-set']);
+  assert.equal(SEL.overlap('cut-wash-shave', 'wash-set'), true);
+  assert.equal(SEL.overlap('cut', 'wash-set'), false);
+});
+
+await test('perms include wash in both selection orders and saved drafts', () => {
+  for (const perm of ['perm-curly', 'perm-volume', 'perm-twist']) {
+    assert.ok(SEL.overlap(perm, 'wash-set'));
+    for (const pair of [[perm, 'wash-set'], ['wash-set', perm]]) {
+      assert.deepEqual(SEL.toggleSelection([pair[0]], pair[1], true), [perm]);
+      const ids = SEL.sanitize(pair, DEFAULT_SERVICES, true);
+      assert.deepEqual(ids, [perm]);
+      const summary = SEL.summarize(ids, DEFAULT_SERVICES);
+      assert.equal(summary.total, 1550);
+      assert.equal(summary.durationMin, 150);
+    }
+  }
+});
+
+await test('selection: latest choice replaces only conflicts, and a second click deselects', () => {
+  assert.deepEqual(SEL.toggleSelection(['cut'], 'cut-wash', true), ['cut-wash']);
+  assert.deepEqual(SEL.toggleSelection(['cut-wash'], 'cut', true), ['cut']);
+  assert.deepEqual(SEL.toggleSelection(['cut', 'wash-set'], 'cut-wash-shave', true), ['cut-shave', 'wash-set']);
+  assert.deepEqual(SEL.toggleSelection(['cut', 'wash-set'], 'cut-shave', true), ['wash-set', 'cut-shave']);
+  assert.deepEqual(SEL.toggleSelection(['cut'], 'cut', true), []);
+  assert.deepEqual(SEL.toggleSelection(['cut'], 'wash-set', false), ['wash-set']);
+});
+
+await test('styling keeps the cut, optional shave and exactly one wash in either order', () => {
+  for (const [pkg, baseId, price, minutes] of [['cut-wash', 'cut', 550, 60], ['cut-wash-shave', 'cut-shave', 600, 90]] as const) {
+    for (const [first, second] of [[pkg, 'wash-set'], ['wash-set', pkg]]) {
+      const ids = SEL.toggleSelection([first], second, true, DEFAULT_SERVICES);
+      assert.deepEqual(ids, [baseId, 'wash-set']);
+      assert.deepEqual(SEL.sanitize(ids, DEFAULT_SERVICES, true), ids);
+      const summary = SEL.summarize(ids, DEFAULT_SERVICES);
+      assert.equal(summary.total, price);
+      assert.equal(summary.durationMin, minutes);
+      assert.deepEqual(SEL.toggleSelection(ids, 'wash-set', true), [baseId]);
+    }
+    assert.deepEqual(SEL.toggleSelection([pkg], 'wash-set', false), ['wash-set']);
+  }
 });
 
 await test('selection: total, estimated flag and duration come from the catalogue', () => {
@@ -605,7 +709,7 @@ await test('selection: total, estimated flag and duration come from the catalogu
 });
 
 await test('selection: sanitize drops unknown ids, and keeps one when multi is off', () => {
-  assert.deepEqual(SEL.sanitize(['nope', 'cut', 'cut-wash', 'wash-set'], DEFAULT_SERVICES, true), ['cut', 'cut-wash', 'wash-set']);
+  assert.deepEqual(SEL.sanitize(['nope', 'cut', 'cut-wash', 'wash-set'], DEFAULT_SERVICES, true), ['cut', 'wash-set']);
   assert.deepEqual(SEL.sanitize(['cut', 'wash-set'], DEFAULT_SERVICES, false), ['cut']);
 });
 
@@ -623,6 +727,7 @@ await test('multi-service booking: one booking, summed price and duration, prima
 await test('multi-service booking: duplicate or unknown services are refused', async () => {
   const repo = createLocalRepo();
   await rejects(repo.createBooking({ ...base, serviceId: 'cut', serviceIds: ['cut', 'cut'], startMin: T(12), stationId: 1 }), 'INVALID_SERVICE');
+  await rejects(repo.createBooking({ ...base, serviceId: 'cut', serviceIds: ['cut', 'cut-wash'], startMin: T(12), stationId: 1 }), 'INVALID_SERVICE');
   await rejects(repo.createBooking({ ...base, serviceId: 'cut', serviceIds: ['cut', 'ghost'], startMin: T(12), stationId: 1 }), 'INVALID_SERVICE');
   assert.equal((await repo.listBookings(future)).length, 0);
 });

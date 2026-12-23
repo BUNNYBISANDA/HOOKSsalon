@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { loginHash } from '@/app/router';
+import { loginHash, parseHash } from '@/app/router';
 import { logCancellationEmails } from '@/services/automation/notifications';
 import { AuthError, isValidEmail, useAuth } from '@/services/auth';
 import { BookingError, repo } from '@/services/data';
@@ -26,7 +26,13 @@ export function AccountPage() {
   const [tried, setTried] = useState(false);
 
   useEffect(() => { document.title = `${t('navAccount')} · Hook Menclub`; }, [t]);
-  useEffect(() => { if (!auth.user && auth.status === 'ready') window.location.hash = loginHash('#/account'); }, [auth.user, auth.status]);
+  useEffect(() => {
+    // Signing out can change the hash before React unmounts this page.
+    // Only redirect if the visitor is still requesting protected content.
+    if (!auth.user && auth.status === 'ready' && parseHash(window.location.hash).page === 'account') {
+      window.location.hash = loginHash('#/account');
+    }
+  }, [auth.user, auth.status]);
   useEffect(() => { if (auth.profile) setProfile((p) => p ?? auth.profile); }, [auth.profile]);
 
   const userId = auth.user?.id;

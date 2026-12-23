@@ -1,3 +1,4 @@
+import { useKit } from '../world/kit';
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -152,14 +153,16 @@ export function syncSky(m: THREE.ShaderMaterial) {
 
 export function DynamicSky({ quality }: { quality: Quality }) {
   const mesh = useRef<THREE.Mesh>(null);
+  const { signSky } = useKit();
   const material = useMemo(() => createSkyMaterial(true), []);
   useEffect(() => {
     const sky = new THREE.TextureLoader().load(quality === 'high' ? skyUrl : compactSkyUrl, () => { material.uniforms.uPhoto.value = 1; });
     sky.colorSpace = THREE.SRGBColorSpace;
     sky.wrapS = THREE.RepeatWrapping;
     material.uniforms.uSky.value = sky;
-    return () => { sky.dispose(); material.dispose(); };
-  }, [material, quality]);
+    signSky.value = sky;
+    return () => { signSky.value = null; sky.dispose(); material.dispose(); };
+  }, [material, quality, signSky]);
   useFrame(({ camera }) => {
     if (!mesh.current) return;
     mesh.current.position.copy(camera.position);

@@ -1,16 +1,17 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import './serviceCatalogue.css';
+import { ServiceIcon, SelectionIcons } from './ServiceIcon';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, MouseEvent } from 'react';
 import { SHOP } from '@/shared/config/shop';
 import { useLang } from '@/shared/i18n/LangContext';
 import { fmtDuration, fmtPrice } from '@/shared/lib/format';
-import { sanitize, summarize } from '@/shared/lib/selection';
+import { sanitize, summarize, toggleSelection, washCoveredByPerm } from '@/shared/lib/selection';
 import { fmtTime } from '@/shared/lib/time';
 import { repo } from '@/services/data';
 import { useConfig } from '@/services/data/hooks';
 import { setDraft, useDraft } from '@/features/booking';
 import type { Barber, Service } from '@/shared/types';
-import { IconArrow, IconScissors } from '@/shared/components/Icons';
-import { Wordmark } from '@/shared/components/Wordmark';
+import { IconArrow } from '@/shared/components/Icons';
 
 const baht = (n: number) => `฿${n.toLocaleString('en-US')}`;
 
@@ -45,12 +46,12 @@ function initials(name: string): string {
   return words.slice(0, 2).map((w) => Array.from(w)[0].toUpperCase()).join('');
 }
 
-function Row({ s, on, onToggle }: { s: Service; on: boolean; onToggle: () => void }) {
-  const { serviceName, serviceNote } = useLang();
+function Row({ s, on, covered, onToggle }: { covered: boolean; s: Service; on: boolean; onToggle: () => void }) {
+  const { t, serviceName, serviceNote } = useLang();
   const note = serviceNote(s);
   return (
     <li className="cat-row">
-      <button type="button" className={`cat-item ${on ? 'is-on' : ''}`} aria-pressed={on} onClick={onToggle}>
+      <button type="button" className={`cat-item ${on ? 'is-on' : ''}`} aria-pressed={on} disabled={covered} onClick={onToggle}>
         <span className="cat-item__mark" aria-hidden="true">
           <svg viewBox="0 0 12 12" className="cat-item__check"><path d="M1.8 6.4 4.8 9.4 10.4 2.8" /></svg>
         </span>
@@ -59,19 +60,19 @@ function Row({ s, on, onToggle }: { s: Service; on: boolean; onToggle: () => voi
           {note ? <span className="menu-item__note">{note}</span> : null}
         </span>
         <span className="menu-item__leader" aria-hidden="true" />
-        <span className="menu-item__price">{fmtPrice(s.price, s.plus)}</span>
+        <span className="menu-item__price">{covered ? t('permWash') : fmtPrice(s.price, s.plus)}</span>
       </button>
     </li>
   );
 }
 
-function Group({ title, note, items, selected, onToggle }: { title: string; note?: string; items: Service[]; selected: string[]; onToggle: (s: Service) => void }) {
+function Group({ title, note, items, selected, multi, onToggle }: { multi?: boolean; title: string; note?: string; items: Service[]; selected: string[]; onToggle: (s: Service) => void }) {
   return (
     <div className="menu-group">
       <h3 className="menu-group__title">{title}</h3>
       {note && <p className="menu-group__note">{note}</p>}
       <ul className="menu-group__list">
-        {items.map((s) => <Row key={s.id} s={s} on={selected.includes(s.id)} onToggle={() => onToggle(s)} />)}
+        {items.map((s) => <Row key={s.id} s={s} on={selected.includes(s.id)} covered={!!multi && washCoveredByPerm(selected, s.id)} onToggle={() => onToggle(s)} />)}
       </ul>
     </div>
   );
@@ -128,6 +129,7 @@ export function ServiceCatalogue() {
   const { t, serviceName, lang } = useLang();
   const cfg = useConfig();
   const draft = useDraft();
+  const receipt = useRef<HTMLDialogElement>(null);
   const multi = repo.capabilities.multiService;
   const main = cfg?.services.filter((s) => s.group === 'main') ?? [];
   const perm = cfg?.services.filter((s) => s.group === 'perm') ?? [];
@@ -135,47 +137,17 @@ export function ServiceCatalogue() {
   const ids = useMemo(() => (cfg ? sanitize(draft.serviceIds, cfg.services, multi) : []), [cfg, draft.serviceIds, multi]);
   const barberId = cfg?.barbers.some((b) => b.id === draft.barberId) ? draft.barberId : null;
   const sum = useMemo(() => summarize(ids, cfg?.services ?? []), [ids, cfg]);
-  // keep the last summary so the panel can animate out
-  const lastSum = useRef(sum);
-  if (sum.count > 0) lastSum.current = sum;
-  const view = sum.count > 0 ? sum : lastSum.current;
+  const view = sum;
   const open = sum.count > 0;
 
-  const commit = (serviceIds: string[], barber = barberId) => setDraft({ serviceIds, barberId: serviceIds.length ? barber : null });
+  const commit = (serviceIds: string[], barber = barberId) => setDraft({ serviceIds, barberId: barber });
 
   const toggle = (s: Service) => {
-    if (ids.includes(s.id)) return commit(ids.filter((x) => x !== s.id));
-    commit(multi ? [...ids, s.id] : [s.id]);
+    commit(toggleSelection(ids, s.id, multi, cfg?.services));
   };
-
-  // Desktop: scale the printed card down (never up) so it always fits between the header and the bottom buttons.
-  const rootRef = useRef<HTMLDivElement>(null);
-  const askRef = useRef<HTMLParagraphElement>(null);
-  const innerRef = useRef<HTMLDivElement>(null);
-  const [fit, setFit] = useState({ on: false, s: 1, h: 0 });
-  useLayoutEffect(() => {
-    const root = rootRef.current, inner = innerRef.current, ask = askRef.current;
-    if (!root || !inner || !ask) return;
-    const scene = root.parentElement as HTMLElement;
-    const measure = () => {
-      const on = window.innerWidth >= 860;
-      if (!on) return setFit((f) => (f.on || f.s !== 1 ? { on: false, s: 1, h: 0 } : f));
-      const cs = getComputedStyle(scene);
-      const avail = scene.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - ask.offsetHeight - 12;
-      const h = inner.offsetHeight; // layout height: not affected by the scale below
-      const s = h > 0 ? Math.max(0.6, Math.min(1, avail / h)) : 1;
-      setFit((f) => (f.on && Math.abs(f.s - s) < 0.003 && Math.abs(f.h - h) < 1 ? f : { on, s, h }));
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(inner);
-    window.addEventListener('resize', measure);
-    return () => { ro.disconnect(); window.removeEventListener('resize', measure); };
-  }, [cfg, lang]);
 
   const from = view.variable ? t('selFrom') : undefined;
   const ctaLabel = open ? `${t('selContinue')} · ${view.variable ? `${t('selFrom')} ` : ''}${baht(sum.total)}` : t('ctaBookNow');
-  const sizer = `${t('selContinue')} · ${t('selFrom')} ${baht(99999)}`;
   const go = (e: MouseEvent) => {
     e.preventDefault();
     // the draft is already saved; #/book sends visitors who are not signed in to the login page and back
@@ -183,59 +155,70 @@ export function ServiceCatalogue() {
   };
 
   return (
-    <>
-    <div className="cat" ref={rootRef}>
-      <p className="cat__ask" ref={askRef}>{t('catAsk')}</p>
-      <div className={`cat-fit ${fit.on ? 'is-fit' : ''}`} style={fit.on ? { height: fit.h * fit.s } : undefined}>
-      <div className="cat-fit__in" ref={innerRef} style={fit.on && fit.s < 1 ? { width: `${100 / fit.s}%`, transform: `scale(${fit.s})` } : undefined}>
+    <div className="cat">
       <article className={`menu-card cat-card ${open ? 'cat--open' : ''}`}>
-        <div className="menu-card__stripe" aria-hidden="true" />
         <div className="menu-card__frame">
-          <div className="cat-scroll" {...(fit.on ? {} : { 'data-lenis-prevent': '' })}>
+          <div className="cat-scroll">
             <header className="menu-card__head">
-              <Wordmark size="sm" />
-              <p className="menu-card__est">{t('menuEst')}</p>
-              <div className="menu-card__rule" aria-hidden="true"><span /><IconScissors className="menu-card__mark" /><span /></div>
-              <h2 className="menu-card__title">{t('servicesTitle')}</h2>
-              <p className="menu-card__note">{t('priceNote')}</p>
-              <p className="menu-card__hint">{t('selHint')}</p>
+              <h2 id="services-title" className="menu-card__title" tabIndex={-1}>{t('servicesTitle')}</h2>
+              <p className="menu-card__note" role="status">
+                {!multi ? t('selSingle') : ids.includes('wash-set') && ids.length > 1 ? t('selOneWash') : t('priceNote')}
+              </p>
             </header>
 
             {cfg && (
               <div className="menu-card__cols">
-                <Group title={t('menuMain')} items={main} selected={ids} onToggle={toggle} />
+                <Group title={t('menuMain')} items={main} multi={multi} selected={ids} onToggle={toggle} />
                 <div className="menu-card__side">
                   <Group title={t('permTitle')} note={t('permNote')} items={perm} selected={ids} onToggle={toggle} />
 
-                  <div className={`cat-sel ${open ? 'is-open' : ''}`} inert={!open}>
+                  <div className="cat-sel is-open">
                     <div className="cat-sel__clip">
                       <section className="cat-sel__inner" aria-label={t('selTitle')}>
-                        <h3 className="menu-group__title">{t('selTitle')}</h3>
-                        <ul className="cat-sel__list">
+                        <h3 className="menu-group__title cat-ticket-title">
+                          <button type="button" className="ticket-open" disabled={!open} aria-haspopup="dialog" onClick={() => receipt.current?.showModal()}>
+                            <span className="ticket-label">{t('selTitle')}</span>{open && <>
+                              <span className="ticket-count">{view.count}</span>
+                              <SelectionIcons items={view.items} />
+                              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="m4 1 5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.5"/></svg>
+                            </>}
+                          </button>
+                        </h3>
+                        <dialog ref={receipt} className="ticket-detail" onWheel={e => e.stopPropagation()} onTouchMove={e => e.stopPropagation()} aria-label={t('selTitle')} data-lenis-prevent="">
+                          <header><strong>{t('selTitle')} &middot; {view.count}</strong>
+                            <button type="button" onClick={() => receipt.current?.close()} aria-label={t('close')}>&times;</button>
+                          </header>
+                        <ul className="ticket-lines">
                           {view.items.map((s) => (
                             <li key={s.id} className="cat-sel__row">
-                              <span className="cat-sel__name">{serviceName(s)}</span>
+                              <ServiceIcon id={s.id} />
+                              <span className="cat-sel__name">{serviceName(s)}<small>{fmtDuration(s.durationMin, t('hrUnit'), t('minUnit'))}</small></span>
                               <span className="menu-item__leader" aria-hidden="true" />
                               <span className="menu-item__price">{baht(s.price)}{s.plus ? '++' : ''}</span>
-                              <button type="button" className="cat-sel__x" aria-label={t('selRemove', { name: serviceName(s) })} onClick={() => commit(ids.filter((x) => x !== s.id))}>
+                              <button type="button" className="cat-sel__x" aria-label={t('selRemove', { name: serviceName(s) })} onClick={() => { if (ids.length === 1) receipt.current?.close(); commit(ids.filter(x => x !== s.id)); }}>
                                 <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" /></svg>
                               </button>
                             </li>
                           ))}
                         </ul>
+                          <footer><strong>{t('selTotal')}</strong><span>{fmtDuration(view.durationMin, t('hrUnit'), t('minUnit'))}</span><strong>{from} {baht(sum.total)}</strong></footer>
+                        </dialog>
+                        <div className="cat-totals">
                         <p className="cat-sel__line">
                           <span>{t('selDuration')}</span><span className="menu-item__leader" aria-hidden="true" />
-                          <span className="cat-sel__val">{fmtDuration(view.durationMin, t('hrUnit'), t('minUnit'))}</span>
+                          <span className="cat-sel__val">{open ? fmtDuration(view.durationMin, t('hrUnit'), t('minUnit')) : fmtDuration(0, t('hrUnit'), t('minUnit'))}</span>
                         </p>
                         <p className="cat-sel__line cat-sel__line--total">
                           <span>{t('selTotal')}</span><span className="menu-item__leader" aria-hidden="true" />
-                          <span className="cat-sel__val"><Money value={view.total} from={from} /></span>
+                          <span className="cat-sel__val">{open ? <Money value={view.total} from={from} /> : baht(0)}</span>
                         </p>
-                        {view.variable && <p className="cat-sel__note">{t('selVariable')}</p>}
-                        <button type="button" className="cat-sel__clear" onClick={() => { setDraft({ serviceIds: [], barberId: null }); }}>{t('selClear')}</button>
+                        </div>
+                        <button hidden={!open && barberId === null} type="button" className="cat-sel__clear" onClick={() => { setDraft({ serviceIds: [], barberId: null }); }}>{t('selClear')}</button>
 
                         <h3 className="menu-group__title cat-sel__title2">{t('selBarberTitle')}</h3>
-                        <BarberPicker barbers={cfg.barbers} value={barberId} onChange={(b) => commit(ids, b)} />
+                        <div className="cat-picker">
+                          <BarberPicker barbers={cfg.barbers} value={barberId} onChange={(b) => commit(ids, b)} />
+                        </div>
                       </section>
                     </div>
                   </div>
@@ -243,31 +226,16 @@ export function ServiceCatalogue() {
               </div>
             )}
 
-            <footer className="menu-card__foot">
+          </div>
+          <footer className="menu-card__foot">
               <p className="menu-card__hours">{t('hoursEveryDay', { open: fmtTime(SHOP.openMin), close: fmtTime(SHOP.closeMin) })}</p>
-              <a href="#/book" className="btn btn--inverse btn--shine cta" onClick={go} data-lang={lang}>
-                <span className="cta__stack">
-                  <span className="cta__sizer" aria-hidden="true">{sizer}</span>
-                  <span className="cta__label" key={ctaLabel}>{ctaLabel}</span>
-                </span>
+              <a href="#/book" className="btn btn--inverse cta" onClick={go} data-lang={lang}>
+                <span className="cta__label" key={ctaLabel}>{ctaLabel}</span>
                 <IconArrow className="btn__icon" />
               </a>
-            </footer>
-          </div>
+          </footer>
         </div>
       </article>
-      </div>
-      </div>
     </div>
-
-      {/* phones: a compact summary bar once something is selected */}
-      <div className={`cat-bar ${open ? 'is-on' : ''}`} inert={!open} role="region" aria-label={t('selSummaryBar')}>
-        <span className="cat-bar__sum">
-          <small>{t('selCount', { n: sum.count })}</small>
-          <strong><Money value={view.total} from={from} /></strong>
-        </span>
-        <a href="#/book" className="btn btn--inverse btn--sm" onClick={go}>{t('selContinue')} <IconArrow className="btn__icon" /></a>
-      </div>
-    </>
   );
 }

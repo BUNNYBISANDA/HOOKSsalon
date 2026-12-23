@@ -1,16 +1,38 @@
-﻿import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLang } from '@/shared/i18n/LangContext';
 import { getHashParam, loginHash, SectionLink, useRoute } from '@/app/router';
 import type { PublicPage } from '@/app/router';
 import { useAuth } from '@/services/auth';
 import { IconAppointments, IconArrow, IconChevron, IconProfile, IconSignOut, IconUser } from '@/shared/components/Icons';
+import { onProgress, progress } from '@/features/experience/progress';
+import { OVERLAYS, fade } from '@/features/experience/config/sceneTimeline';
 import { Wordmark } from '@/shared/components/Wordmark';
 
 export function Header({ page, fixed = false }: { page: PublicPage; fixed?: boolean }) {
   const { t, lang, setLang } = useLang();
   const auth = useAuth();
   const route = useRoute();
-  const section = route.page === 'home' ? route.section : null;
+  const [section, setSection] = useState<string | null>(null);
+  useEffect(() => {
+    if (route.page !== 'home') { setSection(null); return; }
+    const update = () => {
+      const visit = document.getElementById('visit')?.getBoundingClientRect();
+      const services = document.getElementById('services');
+      const visible = services?.closest('.xp')
+        ? fade(progress.value, OVERLAYS.catalogue) >= .5
+        : services && services.getBoundingClientRect().top < innerHeight * .48;
+      const atEnd = scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
+      setSection(visit && (visit.top < innerHeight * .42 || atEnd) ? 'visit' : visible ? 'services' : null);
+    };
+    const unsubscribe = onProgress(update);
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    return () => {
+      unsubscribe();
+      window.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
+  }, [route.page]);
   const customerName = auth.profile?.name.trim() || auth.user?.name?.trim() || '';
   const firstName = customerName.split(/\s+/)[0];
   const initial = Array.from(firstName)[0]?.toUpperCase();
@@ -102,7 +124,7 @@ export function Header({ page, fixed = false }: { page: PublicPage; fixed?: bool
 
   const links = (
     <>
-      <a href="#/" aria-current={page === 'home' && !section ? 'page' : undefined}><span>{t('navHome')}</span></a>
+      <a href="#/" onClick={() => { if (location.hash === '#/') window.scrollTo({ top: 0, behavior: 'instant' }); }} aria-current={page === 'home' && !section ? 'page' : undefined}><span>{t('navHome')}</span></a>
       <SectionLink section="services" current={section === 'services'}><span>{t('navServices')}</span></SectionLink>
       <a href="#/about" aria-current={page === 'about' ? 'page' : undefined}><span>{t('navAbout')}</span></a>
       <SectionLink section="visit" current={section === 'visit'}><span>{t('navVisit')}</span></SectionLink>
@@ -162,7 +184,7 @@ export function Header({ page, fixed = false }: { page: PublicPage; fixed?: bool
   return (
     <header ref={header} className={`site-header ${fixed ? 'site-header--fixed' : ''}`}>
       <div className="site-header__inner">
-        <a href="#/" className="site-header__brand" aria-label="Hook Menclub" onClick={closeMenus}><Wordmark size="sm" /></a>
+        <a href="#/" className="site-header__brand" aria-label="Hook Menclub" onClick={() => { closeMenus(); if (location.hash === '#/') window.scrollTo({ top: 0, behavior: 'instant' }); }}><Wordmark size="sm" /></a>
         <nav className="site-header__nav" aria-label={t('navMain')} onClick={closeMenus}>{links}</nav>
         <div className="site-header__actions">
           <div className="site-header__desktop-tools">

@@ -8,16 +8,21 @@
 .bi.is-static .bi__stage { animation: biFade .45s ease both; }
 @keyframes biFade { from { opacity: 0; } to { opacity: 1; } }
 
-.bi__actions { position: absolute; left: 0; right: 0; bottom: max(22px, env(safe-area-inset-bottom)); display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 0 clamp(18px, 4vw, 40px); }
-.bi__btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; background: none; border: 0; color: rgba(255,255,255,.62); font: 700 .72rem/1 var(--font-body, inherit); letter-spacing: .2em; text-transform: uppercase; text-decoration: none; cursor: pointer; }
-.bi__btn:hover, .bi__btn:focus-visible { color: #fff; }
-.bi__btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.bi__skip { position:absolute; inset:0; border:0; background:transparent; cursor:pointer; }
+.bi__skip:focus-visible { outline:2px solid white; outline-offset:-6px; }
 
 /* while the intro owns the screen */
-html[data-intro] { overflow: hidden; background: #000; } /* gutter stays reserved (base.css) and black while the page is locked */
+html[data-intro] { overflow: hidden; background: #000; }
 html[data-intro] .site-header { opacity: 0; }
 html[data-intro='reveal'] .site-header { opacity: 1; transition: opacity .5s ease; }
 html[data-intro] .site-header__brand .wordmark { visibility: hidden; }
 html[data-intro-pre] { background: #000; }
 
 @media (prefers-reduced-motion: reduce) { .bi__stage { will-change: auto; } }
+
+.bi__cut, .bi__half { position: absolute; inset: 0; }
+.bi__cut { display: none; }
+.bi__stage.is-cutting .bi__cut { display: block; animation: biFade .16s both; }
+.bi__stage.is-cutting .bi-svg { opacity: 0; }
+.bi__half svg { display: block; width: 100%; }
+.bi__half { will-change: transform; }

@@ -29,40 +29,45 @@ const CENTER_Y = (BOTTOM + TOP) / 2;
 const BOARD_WIDTH = WINDOW_BAYS[0].openWidth * 0.30;
 const BOARD_HEIGHT = 0.60;
 const BOARD_CENTER_Y = 1.58;
-const BOARD_Z = GLASS_Z - 0.048;
-/** Private local review only. These photographic references are excluded from the hosted build. */
-function usePrivateArtwork(file: string) {
-  const [texture, setTexture] = useState<THREE.Texture | null>(null);
+// Flat mounted prints sit behind the glass. Each has just one opaque surface.
+const PRINT_Z = GLASS_Z - .065;
+
+// Pick the print before displaying it. Never flash a different photograph
+// while the local reference loads. Hosted builds use crops of the shop interior.
+function useWindowPrint(file: string, cropX: number, width: number, height: number) {
+  const [map, setMap] = useState<THREE.Texture | null>(null);
   useEffect(() => {
-    if (!import.meta.env.DEV) return;
-    let active = true;
     const loader = new THREE.TextureLoader();
-    const tex = loader.load(`/docs/production/brain/v2/HOOK_MENCLUB_BRAIN/derived-private/${file}`, loaded => {
-      if (!active) { loaded.dispose(); return; }
-      loaded.colorSpace = THREE.SRGBColorSpace;
-      loaded.anisotropy = 2;
-      setTexture(loaded);
-    }, undefined, () => { /* The private source may be absent in another checkout. */ });
-    return () => { active = false; tex.dispose(); };
-  }, [file]);
-  return texture;
+    let active = true;
+    let texture: THREE.Texture;
+    const load = (reference: boolean) => {
+      const url = import.meta.env.DEV && reference ? `/docs/production/brain/v2/HOOK_MENCLUB_BRAIN/derived-private/${file}` : interiorUrl;
+      texture = loader.load(url, loaded => {
+        if (!active) return;
+        loaded.colorSpace = THREE.SRGBColorSpace;
+        loaded.anisotropy = 4;
+        if (!reference) {
+          const aspect = loaded.image.width / loaded.image.height;
+          const u = Math.min(.5, width / (height * aspect));
+          const v = u * aspect * height / width;
+          loaded.repeat.set(u, v);
+          loaded.offset.set((1 - u) * cropX, (1 - v) * .37);
+        }
+        setMap(loaded);
+      }, undefined, () => {
+        if (active && reference) { texture.dispose(); load(false); }
+      });
+    };
+    load(import.meta.env.DEV);
+    return () => { active = false; texture.dispose(); };
+  }, [file, cropX, width, height]);
+  return map;
 }
 
 function WindowPhotoPanel({ x, openWidth, index }: { x: number; openWidth: number; index: number }) {
   const { geo } = useKit();
-  const original = usePrivateArtwork(`window-${index + 2}-collage.webp`);
-  const [print, setPrint] = useState<THREE.Texture | null>(null);
-  useEffect(() => {
-    if (original) return;
-    const texture = new THREE.TextureLoader().load(interiorUrl);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    const height = 340 * 0.82 / ((openWidth - 0.065) * 452);
-    texture.repeat.set(0.5, height);
-    texture.offset.set(index * 0.5, (1 - height) * 0.37);
-    setPrint(texture);
-    return () => texture.dispose();
-  }, [index, openWidth, original]);
-  const map = original ?? print;
+  const map = useWindowPrint(`window-${index + 2}-collage.webp`, index, openWidth - .065, .82);
+  if (!map) return null;
   return (
     <mesh geometry={geo.plane} position={[x, 2.13, GLASS_Z - 0.08]} scale={[openWidth - 0.065, 0.82, 1]} receiveShadow>
       <meshStandardMaterial map={map} color="#ede8df" emissive="#ffe9cc" emissiveIntensity={0.4} emissiveMap={map} roughness={0.76} />
@@ -72,10 +77,10 @@ function WindowPhotoPanel({ x, openWidth, index }: { x: number; openWidth: numbe
 
 function SmallPhotoBoard() {
   const { geo } = useKit();
-  const map = usePrivateArtwork('window-1-haircut-board.webp');
+  const map = useWindowPrint('window-1-haircut-board.webp', .53, BOARD_WIDTH, BOARD_HEIGHT);
   if (!map) return null;
-  return <mesh geometry={geo.plane} position={[WINDOW_BAYS[0].center + WINDOW_BAYS[0].openWidth * 0.315, BOARD_CENTER_Y, BOARD_Z + 0.013]} scale={[BOARD_WIDTH, BOARD_HEIGHT, 1]}>
-    <meshStandardMaterial map={map} roughness={0.8} />
+  return <mesh geometry={geo.plane} position={[WINDOW_BAYS[0].center + WINDOW_BAYS[0].openWidth * 0.315, BOARD_CENTER_Y, PRINT_Z]} scale={[BOARD_WIDTH, BOARD_HEIGHT, 1]}>
+    <meshBasicMaterial map={map} toneMapped={false} color="#d8d6d0" />
   </mesh>;
 }
 
@@ -161,8 +166,8 @@ function WindowInformationBoards() {
   }, [cfg, t, serviceName, textures]);
 
   return <>{textures.map((texture, i) => (
-    <mesh key={i} geometry={geo.plane} position={[WINDOW_BAYS[0].center + (i - 1) * WINDOW_BAYS[0].openWidth * 0.315, BOARD_CENTER_Y, BOARD_Z + 0.013]} scale={[BOARD_WIDTH, BOARD_HEIGHT, 1]}>
-      <meshStandardMaterial map={texture} roughness={0.8} />
+    <mesh key={i} geometry={geo.plane} position={[WINDOW_BAYS[0].center + (i - 1) * WINDOW_BAYS[0].openWidth * 0.315, BOARD_CENTER_Y, PRINT_Z]} scale={[BOARD_WIDTH, BOARD_HEIGHT, 1]}>
+      <meshBasicMaterial map={texture} toneMapped={false} color="#e3e1db" />
     </mesh>
   ))}</>;
 }
@@ -367,12 +372,8 @@ export function StorefrontGlazing() {
         <mesh key={x} geometry={geo.plane} material={mats.glass} position={[x, CENTER_Y, GLASS_Z]} scale={[openWidth, OPEN_HEIGHT, 1]} renderOrder={3} />
       ))}
 
-      {/* Dark replaceable info-board surfaces, without stale prices or fabricated QR codes. */}
-      {[0, 1, 2].map((i) => (
-        <Box key={i} size={[BOARD_WIDTH, BOARD_HEIGHT, 0.025]} mat={mats.blackMatte} position={[WINDOW_BAYS[0].center + (i - 1) * WINDOW_BAYS[0].openWidth * 0.315, BOARD_CENTER_Y, BOARD_Z]} cast={false} />
-      ))}
       <WindowInformationBoards />
-      {import.meta.env.DEV && <SmallPhotoBoard />}
+      <SmallPhotoBoard />
       <WindowNeon />
 
       {/* The hosted diptych uses the site's interior photograph until the

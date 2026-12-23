@@ -113,7 +113,7 @@ function leafPlacements() {
       const centerZ = TROUGH_Z + (cluster % 2 === 0 ? -0.048 : 0.055) + (rng() - 0.5) * 0.06;
       const phase = rng() * Math.PI * 2;
       const count = cluster % 2 === 0 ? 8 : 9;
-      const heightBias = 0.71 + rng() * 0.39;
+      const heightBias = 0.70 + rng() * 0.45;
       for (let i = 0; i < count; i++) {
         const azimuth = phase + i * 2.4 + (rng() - 0.5) * 0.68;
         const entrySide = segment === 0 && cluster < 2;
@@ -127,7 +127,7 @@ function leafPlacements() {
           THREE.MathUtils.clamp(centerZ + Math.cos(angle) * offset, TROUGH_Z - 0.145, TROUGH_Z + 0.145),
         ];
         const h = (inner ? 0.53 + rng() * 0.43 : 0.24 + rng() * 0.45) * heightBias;
-        const scale: V3 = [0.83 + rng() * 0.54, h, inner ? 0.75 + rng() * 0.37 : 0.40 + rng() * 0.38];
+        const scale: V3 = [0.86 + rng() * 0.66, h, inner ? 0.75 + rng() * 0.37 : 0.38 + rng() * 0.48];
         if (entrySide) {
           p[0] = Math.max(p[0], STOREFRONT.doorWindowJoin + 0.42);
           scale[0] = Math.min(scale[0], 0.7);

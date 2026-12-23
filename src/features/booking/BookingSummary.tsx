@@ -58,7 +58,6 @@ export function BookingSummary({ a, onEdit, onRemove }: Props) {
         <span>{t('wzEstTotal')}</span>
         <b key={picked.total}>{picked.variable ? <small>{t('selFrom')} </small> : null}฿{fmtPrice(picked.total, picked.variable)}</b>
       </div>
-      {picked.variable && <p className="wz-total__note">{t('selVariable')}</p>}
     </div>
   );
 }
