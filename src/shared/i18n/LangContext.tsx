@@ -18,8 +18,16 @@ interface Ctx {
 const LangCtx = createContext<Ctx | null>(null);
 const KEY = 'hook.v1.lang';
 
+/** A saved choice wins; a first visit follows the browser's main language. */
+function initialLang(): Lang {
+  const saved = localStorage.getItem(KEY);
+  if (saved === 'th' || saved === 'en') return saved;
+  const preferred = navigator.languages?.[0] ?? navigator.language ?? 'th';
+  return preferred.toLowerCase().startsWith('th') ? 'th' : 'en';
+}
+
 export function LangProvider({ children }: { children: ReactNode }) {
-  const [lang, setLangState] = useState<Lang>(() => (localStorage.getItem(KEY) === 'en' ? 'en' : 'th'));
+  const [lang, setLangState] = useState<Lang>(initialLang);
 
   const setLang = useCallback((l: Lang) => {
     setLangState(l);

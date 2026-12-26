@@ -91,7 +91,7 @@
 .cat-picker, .cat-barbers { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .cat-barber-name { color: #d3d2cc; font-size: .76rem; }
 .barber-opt__disc { display: grid; place-items: center; width: 44px; height: 42px; border: 1px solid #777; font-size: .78rem; font-weight: 800; transition: background-color .18s, color .18s; }
-.barber-opt.is-any .barber-opt__disc { text-transform: uppercase; letter-spacing: .08em; font-size: .62rem; }
+.barber-opt.is-any .barber-opt__disc { text-transform: uppercase; letter-spacing: .08em; font-size: .62rem; width: auto; min-width: 44px; max-width: 84px; padding: 0 5px; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
 .barber-opt.is-on .barber-opt__disc { background: #fffdf5; color: #111; border-color: #fffdf5; }
 .barber-opt__tick { display: none; }
 .cat-sel__inner button:focus-visible { outline-color: white; }
@@ -129,6 +129,7 @@
   .cat-sel__clear { right: 12px; font-size: .68rem; }
   .cat-picker, .cat-barbers { gap: 6px; }
   .barber-opt__disc { width: 34px; height: 36px; }
+  .barber-opt.is-any .barber-opt__disc { min-width: 34px; }
   .ticket-open, .ticket-icons { gap: 4px; }
   .ticket-icons .service-icon { width: 15px; height: 15px; }
   .cat-sel__line--total { padding-left: 10px; }
@@ -156,8 +157,9 @@
   .ticket-icons .service-icon { width: 14px; height: 14px; }
   .cat-sel__line { font-size: .69rem; }
   .cat-picker { display: grid; gap: 4px; }
-  .cat-barbers { display: grid; grid-template-columns: repeat(5,1fr); }
+  .cat-barbers { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(4, minmax(0, 1fr)); }
   .barber-opt__disc { width: 100%; }
+  .barber-opt.is-any .barber-opt__disc { min-width: 0; max-width: none; padding-inline: 2px; }
   .cat-barber-name { font-size: .69rem; }
   .menu-card__foot .btn { font-size: .75rem; min-height: 42px; }
 }
@@ -176,6 +178,7 @@
   .cat-sel__inner { padding: 16px 12px; }
   .cat-totals { padding-block: 14px; }
   .barber-opt__disc { width: 38px; height: 42px; }
+  .barber-opt.is-any .barber-opt__disc { min-width: 38px; }
   .ticket-detail { padding: 12px; }
   .ticket-detail .service-icon { width: 16px; height: 16px; }
   .cat-sel__row { gap: 6px; }

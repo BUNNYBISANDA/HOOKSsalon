@@ -16,6 +16,7 @@ import { About } from './About';
 import { Header } from './Header';
 import { StillHero } from './StillHero';
 import { StickyBar } from './StickyBar';
+import { prefersVideoHero, VideoHero } from './VideoHero';
 import { Visit } from './Visit';
 
 export function PublicSite({ page }: { page: PublicPage }) {
@@ -26,7 +27,8 @@ export function PublicSite({ page }: { page: PublicPage }) {
   const capable = useMemo(() => canRunExperience(), []);
   const [glFailed, setGlFailed] = useState(false);
   const home = page === 'home';
-  const animated = capable && !glFailed;
+  const [video] = useState(prefersVideoHero);
+  const animated = !video && capable && !glFailed;
   useSmoothScroll(!(home && animated));
 
   // The WebGL path signals readiness after it presents the shop.
@@ -63,7 +65,7 @@ export function PublicSite({ page }: { page: PublicPage }) {
           <>
             {animated
               ? <BarberExperience onFail={() => setGlFailed(true)} />
-              : <StillHero />}
+              : video ? <VideoHero /> : <StillHero />}
             <Visit />
           </>
         )}
