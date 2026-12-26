@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { AuthPage } from '@/features/auth';
+import { CustomerLogin } from '@/features/auth';
 import { PublicSite } from '@/features/website/PublicSite';
 import { BrandIntro, PageTransition, introEligible, setAppReady, useAppReady } from '@/features/brandIntro';
 import { getHashParam, scrollToSection, useRoute } from './router';
@@ -29,7 +29,7 @@ export function App() {
   }, [route.page, section]);
 
   const content = route.page === 'admin' ? <Suspense fallback={null}><AdminApp /></Suspense>
-    : route.page === 'login' ? <AuthPage next={getHashParam('next')} />
+    : route.page === 'login' ? <CustomerLogin next={getHashParam('next')} />
     : <PublicSite page={route.page} />;
   return (
     <>

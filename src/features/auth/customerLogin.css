@@ -1,0 +1,56 @@
+/* Customer sign-in: one quiet card. Staff sign-in keeps the split screen in auth.css. */
+@keyframes clIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes clSpin { to { transform: rotate(360deg); } }
+@keyframes clDraw { to { stroke-dashoffset: 0; } }
+
+.cl { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 16px; background: #f7f7f7; }
+.cl__card {
+  width: 100%; max-width: 420px; padding: 28px 28px 16px; background: #fff;
+  border: 1px solid #e6e6e6; border-radius: 16px; box-shadow: 0 12px 32px rgb(0 0 0 / .06);
+  text-align: center; animation: clIn .3s ease-out both;
+}
+.cl__logo { display: inline-flex; justify-content: center; min-height: 44px; margin-bottom: 18px; }
+.cl__logo .wordmark { width: 108px; height: auto; }
+.cl__step { animation: clIn .27s ease-out both; }
+.cl__title { font-size: clamp(1.5rem, 6vw, 1.875rem); font-weight: 800; line-height: 1.2; letter-spacing: -.025em; }
+.cl__lead { margin: 6px 0 22px; color: #555; font-size: .9375rem; line-height: 1.5; overflow-wrap: anywhere; }
+.cl__lead strong { color: var(--black); }
+html[lang='th'] .cl__title { letter-spacing: 0; line-height: 1.4; }
+
+html .cl .cl__btn { min-height: 52px; gap: 10px; border-radius: 10px; font-size: .9375rem; font-weight: 700; letter-spacing: 0; text-transform: none; transition: background-color .15s, transform .15s; }
+html .cl .cl__btn:hover:not(:disabled) { transform: translateY(-1px); }
+html .cl .cl__btn:active:not(:disabled) { transform: none; }
+.cl__g { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #fff; flex: none; }
+
+.cl__or { display: flex; align-items: center; gap: 12px; margin: 16px 0 10px; color: #6b6b6b; font-size: .8125rem; }
+.cl__or::before, .cl__or::after { content: ''; flex: 1; height: 1px; background: #e6e6e6; }
+.cl .field { max-width: none; margin: 0 0 12px; text-align: left; }
+.cl .field input { width: 100%; min-height: 52px; border: 1px solid #bbb; border-radius: 10px; font-size: 1rem; transition: border-color .15s, box-shadow .15s; }
+.cl .field input:focus { outline: none; border-color: var(--black); box-shadow: 0 0 0 1px var(--black); }
+.cl .field input[aria-invalid] { border: 2px solid var(--black); }
+.cl__err { margin: 10px 0; font-size: .875rem; font-weight: 700; line-height: 1.45; }
+.cl .field .cl__err { margin: 6px 0 0; }
+.cl__note { margin-top: 14px; color: #6b6b6b; font-size: .8125rem; line-height: 1.5; }
+
+.cl .otp { margin-top: 0; gap: 6px; }
+.cl .otp__box { border-radius: 10px; }
+.cl__status { min-height: 40px; display: grid; align-items: center; font-size: .875rem; }
+.cl__status .cl__err { margin: 6px 0; }
+.cl__links { display: flex; flex-direction: column; align-items: center; margin-top: 8px; }
+.cl__link, .cl__countdown, .cl__back { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; font-size: .875rem; }
+.cl__link { background: none; border: 0; padding: 0 8px; font-family: inherit; font-weight: 700; color: var(--black); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.cl__countdown { color: #6b6b6b; font-variant-numeric: tabular-nums; }
+.cl__back { margin-top: 8px; padding: 0 8px; color: #555; text-decoration: none; }
+.cl__back:hover { color: var(--black); }
+
+.cl__wait, .cl__done { display: grid; justify-items: center; gap: 14px; padding: 28px 0; color: #555; }
+.cl__spin { width: 28px; height: 28px; border: 2.5px solid #ddd; border-top-color: var(--black); border-radius: 50%; animation: clSpin .8s linear infinite; }
+.cl__tick { width: 64px; height: 64px; fill: none; stroke: var(--black); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.cl__tick circle { stroke-dasharray: 151; stroke-dashoffset: 151; animation: clDraw .35s ease-out forwards; }
+.cl__tick path { stroke-dasharray: 36; stroke-dashoffset: 36; animation: clDraw .25s ease-out .3s forwards; }
+
+@media (max-width: 380px) { .cl { padding: 10px; } .cl__card { padding: 22px 18px 12px; } }
+@media (prefers-reduced-motion: reduce) {
+  .cl *, .cl__card { animation: none !important; transition: none !important; }
+  .cl__tick circle, .cl__tick path { stroke-dashoffset: 0; }
+}

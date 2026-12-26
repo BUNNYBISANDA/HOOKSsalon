@@ -88,10 +88,6 @@ export function PublicSite({ page }: { page: PublicPage }) {
         <div className="container site-footer__inner">
           <Wordmark size="sm" inverse />
           <p className="small site-footer__copy">© {new Date().getFullYear()} {SHOP.name}</p>
-          <span className="site-footer__links">
-            <a className="small" href={auth.user ? '#/account' : '#/login'}>{t('navAccountShort')}</a>
-            <a className="small" href="#/admin">{t('staffLink')}</a>
-          </span>
         </div>
       </footer>
       {!home && page !== 'book' && <StickyBar />}

@@ -50,10 +50,8 @@
 /* ---------- Footer & sticky bar ---------- */
 .site-footer { background: var(--black); color: var(--white, #fff); border-top: 1px solid var(--black); padding: 36px 0 96px; }
 main:has(#visit) + .site-footer { padding-block: 20px max(20px, env(safe-area-inset-bottom)); }
-.site-footer a { color: #fff; }
 .site-footer__copy { color: rgba(255,255,255,.7); margin: 0; }
-.site-footer__inner { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: center; justify-content: space-between; }
-.site-footer a { display: inline-flex; align-items: center; min-height: 44px; }
+.site-footer__inner { display: flex; flex-direction: column; gap: 12px; align-items: center; text-align: center; }
 .sticky-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; padding: 8px 12px; background: var(--white); border-top: 1px solid var(--black); }
 .sticky-bar .btn { padding: 10px 8px; font-size: 0.8125rem; letter-spacing: 0.06em; }
 @media (min-width: 900px) { .sticky-bar { display: none; } .site-footer { padding-bottom: 36px; } }
@@ -130,7 +128,6 @@ html[lang='th'] .page-hero__title { line-height: 1.25; letter-spacing: -.01em; }
 /* =====================================================================
    3D walkthrough (home). Stage is sticky; overlays are driven by scroll progress.
    ===================================================================== */
-.site-footer__links { display: inline-flex; gap: 20px; }
 
 /* Floating white navigation */
 @font-face {
