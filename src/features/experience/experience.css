@@ -123,4 +123,11 @@
 /* Recorded walkthrough for upright phones (VideoHero). */
 .video-hero__stage { position: relative; height: var(--hero); overflow: clip; background: #101010; }
 .video-hero__stage > :is(video, img) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.video-hero .shop-caption { position: absolute; inset: 0; background: transparent; }
+.video-hero .shop-caption { position: absolute; inset: 0; background: transparent; transition: opacity .3s, visibility .3s; }
+.video-hero.is-arrived .shop-caption { opacity: 0; visibility: hidden; }
+/* The walk plays by itself here, so there is nothing to "scroll to enter". */
+.video-hero .shop-cue { display: none; }
+.video-hero .shop-caption__copy { bottom: 28px; }
+/* As the walk arrives, the menu slides up and leaves the chair and its greeting in view. */
+.video-hero__sheet { position: relative; z-index: 2; transition: margin-top .45s cubic-bezier(.22, .61, .36, 1); }
+.video-hero.is-seated .video-hero__sheet { margin-top: calc(var(--hero) * -.42); }
